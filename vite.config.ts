@@ -1,4 +1,5 @@
-import { defineConfig } from "vite";
+// `defineConfig` from vitest/config is Vite's own defineConfig plus the `test` section.
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   build: {
@@ -10,5 +11,9 @@ export default defineConfig({
         defaultHandler(warning);
       },
     },
+  },
+  test: {
+    include: ["src/**/*.test.ts"],
+    environment: "node",
   },
 });
