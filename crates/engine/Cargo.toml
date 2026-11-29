@@ -1,0 +1,16 @@
+[package]
+name = "ca-engine"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+# cdylib: a standalone library with C-style exports, which is what a .wasm module needs.
+# rlib: a normal Rust library, so native tests and benchmarks can use the crate directly.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Intentionally empty. The engine crate has zero dependencies (see CLAUDE.md).
+
+[lints]
+workspace = true

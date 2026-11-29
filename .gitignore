@@ -1,0 +1,7 @@
+node_modules/
+dist/
+target/
+*.local
+.wrangler/
+# Built by `pnpm build:wasm`; never committed.
+src/engine/generated/
