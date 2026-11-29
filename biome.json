@@ -32,5 +32,34 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/engine/**", "src/formats/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-dom": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-dom/client": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-router": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-router/dom": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules)."
+                },
+                "patterns": [
+                  {
+                    "group": ["**/ui", "**/ui/**", "**/render", "**/render/**"],
+                    "message": "src/engine and src/formats must not import from src/ui or src/render (dependencies point downward only)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
