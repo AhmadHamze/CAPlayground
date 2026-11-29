@@ -113,6 +113,7 @@ These exist so that later phases (multi-state, hex cells, custom rules, Web Work
 3. **Engine work is test-first.** Use known CA behavior as fixtures: a blinker has period 2; a block is still; a glider moves (1, 1) every 4 generations; a Gosper glider gun has period 30; wrap-around keeps population counts that dead edges don't. Put pattern fixtures in `fixtures/` as data (RLE plus expected result) so they are readable without knowing Rust and shared by both test suites.
 4. **Before each commit**, run `pnpm check` (typecheck, lint and all tests, Rust and TS). It must pass. There is no CI; the Cloudflare build runs the same checks and refuses to deploy if they fail, but that is the last line of defense, not the first.
 5. **Small commits** with conventional-commit style messages (`feat(engine): …`, `fix(render): …`, `test: …`, `docs: …`).
+   - **Branch workflow:** never commit to `main`. Each task gets its own branch off an up-to-date `main` (e.g. `phase-1/engine-core`, `docs/...`), which is pushed to GitHub and merged there by Ahmad, so every change has an online record. Commit or push only when asked; never merge.
 6. **Keep docs current.**
    - Tick items off in `docs/ROADMAP.md` as they are completed.
    - Record significant decisions in `docs/DECISIONS.md` (date, decision, alternatives considered, why). One short entry each.
