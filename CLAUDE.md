@@ -40,7 +40,7 @@ The owner (Ahmad) is a full-stack developer with a math background. Development 
 Development happens directly on the host (no container — decided, see `docs/DECISIONS.md`). We keep the dependency surface small with measures that cost nothing:
 
 - **Do not add a dependency** (npm package or Rust crate) without stating in your plan what it is for and why the platform or existing code can't do it. The engine crate should stay at zero dependencies.
-- Exact versions only (`save-exact`), and the lockfile is always committed. Use `pnpm install --frozen-lockfile` when nothing is meant to change.
+- Exact versions only (`saveExact` in `pnpm-workspace.yaml`), and the lockfile is always committed. Use `pnpm install --frozen-lockfile` when nothing is meant to change.
 - pnpm's default of **not running dependency install scripts** stays on. If a package truly needs its build script, allowlist it explicitly and record why.
 - A **release-age cooldown** (`minimumReleaseAge`, 7 days) so freshly published — and possibly compromised — versions are never installed.
 - Never upgrade dependencies as a side effect of another task. Upgrades are their own commit, and the lockfile diff is worth a look.
@@ -130,8 +130,8 @@ These are set up in phase 0. Keep this list accurate if scripts change.
 - `pnpm build:wasm` — compile `crates/engine` to WASM only
 - `pnpm preview` — serve the production build locally
 - `pnpm test` — `cargo test` plus Vitest, once; `pnpm test:watch` for Vitest watch mode
-- `pnpm typecheck` — `tsc` over every tsconfig (no emit)
+- `pnpm typecheck` — `tsc` over the three environment tsconfigs (core, app, node)
 - `pnpm lint` — Biome check, `cargo clippy`, `cargo fmt --check`; `pnpm format` to fix formatting
 - `pnpm check` — typecheck + lint + test; run before every commit
-- `pnpm bench` — engine benchmarks (native Rust, WASM in Node, TS reference)
+- `pnpm bench` — engine benchmarks (native Rust, WASM in Node, TS reference); added in phase 1
 - Deployment is automatic: pushing to `main` triggers a Cloudflare Workers Build.
