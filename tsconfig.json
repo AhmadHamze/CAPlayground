@@ -1,5 +1,14 @@
 {
-  // Solution file: each referenced project type-checks one environment. See `pnpm typecheck`.
-  "files": [],
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+  // Editor-only config: a permissive union of all environments so every file gets types in
+  // the editor. The real checks are the three environment configs, run by `pnpm typecheck`:
+  //   tsconfig.core.json  src/engine, src/formats   (Web Worker types, no DOM)
+  //   tsconfig.app.json   the rest of src           (DOM)
+  //   tsconfig.node.json  config, scripts, tests    (Node)
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "scripts", "vite.config.ts"]
 }

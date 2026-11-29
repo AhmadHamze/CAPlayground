@@ -8,14 +8,15 @@
   },
   "packageManager": "pnpm@12.23.0+sha512.02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "pnpm build:wasm && vite",
+    "build": "pnpm build:wasm && vite build",
+    "build:wasm": "node scripts/build-wasm.ts",
     "preview": "vite preview",
-    "typecheck": "tsc -b",
-    "test": "vitest run --passWithNoTests",
+    "test": "cargo test --workspace && pnpm build:wasm && vitest run",
     "test:watch": "vitest",
-    "lint": "biome check .",
-    "format": "biome check --write .",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
+    "lint": "biome check . && cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all --check",
+    "format": "biome check --write . && cargo fmt --all",
     "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {

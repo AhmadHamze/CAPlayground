@@ -1,0 +1,17 @@
+[workspace]
+members = ["crates/engine"]
+resolver = "3"
+
+[workspace.lints.rust]
+# Inside an `unsafe fn`, each unsafe operation still needs its own `unsafe {}` block (and SAFETY comment).
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+# Every `unsafe` block must explain why it is sound (see CLAUDE.md).
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3       # optimize for speed; the engine's hot loop matters more than a few KB
+lto = true          # link-time optimization across the whole crate graph
+codegen-units = 1   # slower compile, better optimization
+panic = "abort"     # on panic, trap immediately: no unwinding machinery in the .wasm
