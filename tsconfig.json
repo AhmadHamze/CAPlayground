@@ -1,0 +1,5 @@
+{
+  // Solution file: each referenced project type-checks one environment. See `pnpm typecheck`.
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}
