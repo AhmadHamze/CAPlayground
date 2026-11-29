@@ -13,40 +13,51 @@ Suggested prompt to start a phase in Claude Code:
 
 ## Phase 0 — Project setup and deployment pipeline
 
-**Goal:** an empty but real site, deployed, with tooling, CI and analytics working. Deploying before there are features means deployment never becomes a last-minute problem.
+**Goal:** an empty but real site, deployed, with the TS and Rust toolchains, local checks and analytics working, and a trivial WASM function running in production. Deploying before there are features means deployment never becomes a last-minute problem, and proving the Rust → WASM → Cloudflare path on day one means it can't surprise us in phase 1.
 
+- [ ] pnpm setup: pin the version via the `packageManager` field; project config with exact versions, `minimumReleaseAge` of 7 days, and dependency install scripts left disabled (see CLAUDE.md, "Dependencies and supply chain").
 - [ ] Scaffold Vite + React + TypeScript (strict). Add React Router with placeholder routes: `/` (landing), `/2d` (playground), `/about`.
-- [ ] Add ESLint, Prettier, Vitest, plus the npm scripts listed in CLAUDE.md.
-- [ ] Create the folder layout from CLAUDE.md (`engine/`, `formats/`, `render/`, `ui/`, `patterns/`), each with a short README stating its rules. Add an ESLint rule (e.g. `no-restricted-imports`) that stops `engine/` and `formats/` from importing React, DOM-dependent code, or `ui/`.
-- [ ] Create `docs/DECISIONS.md` and `docs/DEVLOG.md`, with a first DECISIONS entry recording the stack choice.
-- [ ] GitHub Actions CI: on push and PR, run typecheck, lint, test, build.
-- [ ] Cloudflare deployment using **Workers with Static Assets** (`wrangler.jsonc`, `assets.directory = "./dist"`, `not_found_handling = "single-page-application"` so deep links like `/2d` work). Either connect the GitHub repo through Cloudflare's Git integration (Workers Builds) or add a `deploy` step to CI using a Cloudflare API token stored as a GitHub secret. Choose one, document it in DECISIONS.md, and write the manual setup steps Ahmad has to do in the dashboard in `docs/DEPLOY.md`.
+- [ ] Add Biome and Vitest, plus the scripts listed in CLAUDE.md (including `pnpm check`).
+- [ ] Rust workspace with `crates/engine` (zero dependencies), a `rust-toolchain.toml` pinning stable plus the `wasm32-unknown-unknown` target, and clippy/rustfmt config. A hello-world export (e.g. `engine_version()` or `add(a, b)`) built by `pnpm build:wasm`, loaded by a minimal TS wrapper in `src/engine/`, and shown on the `/about` page. One `cargo test` and one Vitest test that calls the WASM build.
+- [ ] Create the folder layout from CLAUDE.md (`crates/engine/`, `src/engine/`, `src/formats/`, `src/render/`, `src/ui/`, `src/patterns/`, `fixtures/`), each with a short README stating its rules.
+- [ ] Layer enforcement: a separate `tsconfig` for `src/engine/` and `src/formats/` without the DOM library, and a Biome restricted-imports rule stopping them from importing React or `src/ui/`.
+- [ ] Create `docs/DECISIONS.md` and `docs/DEVLOG.md`. First DECISIONS entries: the stack overall; Rust engine from day one (instead of TS first, WASM later) and why; no wasm-pack/wasm-bindgen; pnpm over npm; Biome over ESLint + Prettier; no state library; no GitHub Actions; development on the host without a container (considered and rejected: the risk is the same from other projects on the same machine, so the effort isn't worth it).
+- [ ] Cloudflare deployment using **Workers with Static Assets** (`wrangler.jsonc`, `assets.directory = "./dist"`, `not_found_handling = "single-page-application"` so deep links like `/2d` work), built and deployed by **Cloudflare's Git integration (Workers Builds)** on push to `main`. The build command runs `pnpm check` before `pnpm build`, so a failing test blocks the deploy. Wrangler is only needed on Cloudflare's side; don't add it locally unless the plan justifies it.
+- [ ] Find out whether the Workers Builds image has a Rust toolchain. If not, pick a fallback (install a minimal rustup profile in the build command, or commit the built `.wasm` with a check that it's up to date), and record the choice in DECISIONS.md.
+- [ ] Write the manual dashboard setup steps Ahmad has to do in `docs/DEPLOY.md`.
 - [ ] Cloudflare Web Analytics: inject the JS beacon only in production builds, with the token from a build-time env var (`VITE_CF_BEACON_TOKEN`). Document how to get the token in `docs/DEPLOY.md`.
-- [ ] Basic `README.md`: what the project is, how to run it, and links to the docs.
+- [ ] Basic `README.md`: what the project is, the prerequisites (Node, pnpm, rustup), how to run it, and links to the docs.
 
-**Done when:** the site is live on a `*.workers.dev` URL; refreshing on `/2d` doesn't 404; CI is green; a visit shows up in Cloudflare Web Analytics; the ESLint layer rule fails if you deliberately import React into `engine/`.
+**Done when:** the site is live on a `*.workers.dev` URL; refreshing on `/2d` doesn't 404; the `/about` page shows a value computed by the WASM engine in production; `pnpm check` passes locally; a deliberately failing test makes the Cloudflare build fail and nothing is deployed; a visit shows up in Cloudflare Web Analytics; the layer check fails if you deliberately import React or use `document` in `src/engine/`.
 
-**Blog angle:** "Free hosting and privacy-friendly analytics for a side project in 2026."
+**Blog angle:** "Free hosting and privacy-friendly analytics for a side project in 2026", or "Rust → WebAssembly with nothing but cargo: no wasm-pack, no bindgen."
 
 ---
 
 ## Phase 1 — Engine core (2 states, built to grow)
 
-**Goal:** a pure, tested simulation engine for Life-like rules on a bounded square grid. No UI yet.
+**Goal:** a pure, tested Rust simulation engine for Life-like rules on a bounded square grid, usable from TypeScript through the engine interface. No UI yet.
 
-- [ ] Define the engine interface (create/resize, `step(n)`, edit operations, read access, serialize/deserialize, generation counter, population count).
-- [ ] Grid: flat `Uint8Array` double buffer with a halo border.
+- [ ] Decide where the RLE/CSV parsers live (TS in `src/formats/` or Rust) and record it in DECISIONS.md. Phase 1 tests need a minimal RLE reader for `fixtures/` either way.
+- [ ] Define the TS engine interface in `src/engine/` (create/resize, `step(n)`, edit operations, read access, serialize/deserialize, generation counter, population count) and the serializable state type.
+- [ ] Rust grid: flat `Vec<u8>` double buffer with a halo border.
 - [ ] Topology abstraction, implemented for **square / Moore** (8 neighbors). Write it so von Neumann and hexagonal can be added later as data (offset lists), not as new stepping code.
 - [ ] Boundary conditions: `dead` and `wrap`, applied by filling the halo before each step. Leave a clear spot for `reflect` later.
-- [ ] Rule parser registry with a first parser for **B/S notation** (`B3/S23`; also accept `23/3` S/B legacy notation). Validate input and return helpful error messages (shown in the UI in phase 2). Compile to a (state, count) lookup table.
-- [ ] Edit operations: set/toggle cell, clear, randomize(density, seed), stamp(pattern, x, y, rotation, flip). Seedable RNG so tests and shared links are reproducible.
+- [ ] Rule parser registry with a first parser for **B/S notation** (`B3/S23`; also accept `23/3` S/B legacy notation). Validate input and return helpful error messages (shown in the UI in phase 2). Compile to a (state, count) lookup table. Also accept a raw lookup table.
+- [ ] Edit operations: set/toggle cell, clear, randomize(density, seed), stamp(pattern, x, y, rotation, flip). A small seedable RNG written in the crate (e.g. a PCG or xorshift variant, no crate) so tests and shared links are reproducible.
+- [ ] WASM boundary module: `extern "C"` exports, UTF-8 string passing for rules and errors, a pointer to the current cell buffer. All `unsafe` stays here.
+- [ ] TS `WasmEngine` implementing the engine interface: loads the module, wraps the exports, re-creates memory views after calls that can allocate (see CLAUDE.md, "The WASM boundary").
 - [ ] Serialization of full state (dimensions, topology id, boundary, rule string, generation, cells).
-- [ ] Tests: still lifes, oscillators (blinker period 2, pulsar period 3), glider displacement, wrap-around vs dead-edge behavior at corners, rule parsing (valid/invalid cases), a few non-Life rules (HighLife `B36/S23`, Seeds `B2/S`), stamp with rotation/flip.
-- [ ] A micro-benchmark script (Node) that times N generations on 256², 512² and 1024² random grids. Record the baseline in DEVLOG.md.
+- [ ] Naive TS reference stepper (tests and benchmarks only, see CLAUDE.md engine constraint 8).
+- [ ] Tests:
+  - [ ] Rust (`cargo test`), driven by `fixtures/` where possible: still lifes, oscillators (blinker period 2, pulsar period 3), glider displacement, wrap-around vs dead-edge behavior at corners, rule parsing (valid/invalid cases), a few non-Life rules (HighLife `B36/S23`, Seeds `B2/S`), stamp with rotation/flip.
+  - [ ] TS (Vitest) against the WASM build: the interface contract, string/error passing, memory views staying valid across resize, serialize → deserialize round-trip.
+  - [ ] Differential test: the WASM engine and the TS reference stepper agree on random grids under both boundary conditions over many generations.
+- [ ] Benchmarks (`pnpm bench`) timing N generations on 256², 512² and 1024² random grids for (a) native Rust, (b) WASM in Node, (c) the TS reference stepper. Use a plain timing binary with `std::time::Instant`, not a benchmark crate. Record the baseline in DEVLOG.md.
 
-**Done when:** all tests pass; the engine has no imports from DOM/React; the benchmark baseline is recorded.
+**Done when:** all tests pass; the engine crate has zero dependencies and `unsafe` exists only in the boundary module; `src/engine/` passes the no-DOM type check; the benchmark baseline is recorded.
 
-**Blog angle:** "Designing a CA engine that won't need a rewrite: halos, lookup tables and typed arrays."
+**Blog angle:** "Designing a CA engine that won't need a rewrite: halos, lookup tables and flat buffers", and "Writing my first Rust as a TypeScript developer, with an AI pair."
 
 ---
 
@@ -55,7 +66,7 @@ Suggested prompt to start a phase in Claude Code:
 **Goal:** the core user experience from the original spec.
 
 - [ ] Canvas renderer (ImageData + scaled `drawImage`), plus grid lines when zoomed in. Uses theme colors for alive/dead cells.
-- [ ] Engine controller connecting engine ↔ renderer ↔ UI store, with a rAF loop and a steps-per-second accumulator.
+- [ ] Engine controller connecting engine ↔ renderer ↔ UI store, with a rAF loop and a steps-per-second accumulator. The renderer reads cells straight from the WASM memory view (no copying).
 - [ ] Controls:
   - [ ] Start/stop and single step
   - [ ] Speed dropdown (e.g. 1, 5, 10, 30, 60 steps/s, Max)
@@ -79,7 +90,7 @@ Suggested prompt to start a phase in Claude Code:
 
 **Goal:** patterns move in and out of the site easily, including links into blog posts.
 
-- [ ] RLE parser and writer in `formats/` (header, comments, run lengths, line wrapping at 70 chars, Golly `:T`/`:P` bounded-grid suffixes, app-specific `#C` lines for anything else). Parse multi-state RLE now even though only 2 states render, so phase 6 has it ready.
+- [ ] RLE parser and writer, in TS (`src/formats/`) or Rust per the phase 1 decision (header, comments, run lengths, line wrapping at 70 chars, Golly `:T`/`:P` bounded-grid suffixes, app-specific `#C` lines for anything else). Parse multi-state RLE now even though only 2 states render, so phase 6 has it ready.
 - [ ] Round-trip tests: parse → write → parse gives identical state. Include real-world RLE samples with comments and odd whitespace.
 - [ ] CSV export and import (integers, rows = lines).
 - [ ] UI: "Download" menu (RLE, CSV, PNG snapshot); "Import" via file picker, drag-and-drop onto the grid, and pasting RLE text into a dialog. Importing a pattern larger than the grid asks whether to resize.
@@ -115,8 +126,9 @@ Suggested prompt to start a phase in Claude Code:
 **Goal:** bigger grids, smooth UI, and measurements to justify later work.
 
 - [ ] Profile at 1024² and 2048². Record results in DEVLOG.md.
-- [ ] Move the engine into a **Web Worker** behind the same engine interface (a proxy implementation). Transfer frames with transferable buffers or a `SharedArrayBuffer` (the latter needs COOP/COEP headers, so document what that requires on Cloudflare before choosing it).
-- [ ] Optimize the TS stepper based on the profile (e.g. running neighbor sums, skipping inactive regions, bit-packing as an experiment). Keep every optimization behind the tests.
+- [ ] Move the engine (the WASM instance) into a **Web Worker** behind the same engine interface (a proxy implementation). Transfer frames with transferable buffers or a `SharedArrayBuffer` (the latter needs COOP/COEP headers, so document what that requires on Cloudflare before choosing it).
+- [ ] Optimize the Rust stepper based on the profile (e.g. running neighbor sums, skipping inactive regions). Keep every optimization behind the tests, including the differential test against the TS reference stepper.
+- [ ] Measure the JS ↔ WASM boundary cost per frame (calls, view re-creation, `ImageData` fill) separately from stepping time; at small grids it may dominate.
 - [ ] Zoom (wheel/pinch) and pan (drag with a modifier or the middle mouse button) for large grids.
 - [ ] Optional `/bench` page that runs the benchmark in the browser and shows generations per second.
 
@@ -160,19 +172,19 @@ Suggested prompt to start a phase in Claude Code:
 
 ---
 
-## Phase 8 — WebAssembly engine (Rust)
+## Phase 8 — Performance pass II: low-level Rust/WASM experiments
 
-**Goal:** a Rust implementation of the engine interface, chosen by benchmark rather than assumption.
+**Goal:** push the Rust engine further with techniques that need low-level control, and measure each one. (The engine has been Rust since phase 1; this phase is about squeezing it.)
 
-- [ ] Set up a Rust crate (`wasm/`) built with wasm-pack; integrate it with Vite; add the Rust toolchain to CI.
-- [ ] Implement the stepper for lookup-table rules on square/hex topologies, operating directly on a buffer shared with JS (no per-step copying).
-- [ ] Run the **same test suite** against both engines (parameterize the tests by engine implementation).
-- [ ] Benchmark TS vs WASM (with and without SIMD) across grid sizes. Record everything in DEVLOG.md.
-- [ ] Engine selection: use the faster engine automatically, with a debug toggle to force either.
+- [ ] **SIMD**: build with the WASM `simd128` target feature and vectorize the stepper (portable `core::arch::wasm32` intrinsics or auto-vectorization-friendly loops). Check browser support and keep a non-SIMD build as a fallback if needed.
+- [ ] **Bit-packed stepper** for 2-state rules (64 cells per `u64`, neighbor counts with bitwise adders, "SWAR"), as a separate stepper chosen automatically when the rule allows it. Must pass the same fixtures and differential tests.
+- [ ] **Multi-threading** investigation: WASM threads need `SharedArrayBuffer` (COOP/COEP headers) and currently a more complex Rust toolchain setup. Write up the cost and decide whether it's worth it; record in DECISIONS.md.
+- [ ] Benchmark every variant against the phase 1 baseline and the TS reference stepper across grid sizes, natively and in the browser. Record everything in DEVLOG.md.
+- [ ] Debug toggle (e.g. on `/bench`) to force a specific stepper variant.
 
-**Done when:** both engines pass identical tests; benchmark results are documented; WASM is used only where it is actually faster.
+**Done when:** every variant passes the full test suite; benchmark results are documented; variants are enabled only where they're actually faster.
 
-**Blog angle:** "Same automaton, two engines: TypeScript vs Rust/WASM, measured."
+**Blog angle:** "Same automaton, three steppers: naive TypeScript vs Rust/WASM vs SIMD and bit-packing, measured."
 
 ---
 
@@ -180,9 +192,9 @@ Suggested prompt to start a phase in Claude Code:
 
 **Goal:** patterns that grow forever.
 
-- [ ] Chunked sparse grid: a hash map of fixed-size tiles that are allocated when activity reaches them and freed when they die out. Implements the engine interface; the boundary concept doesn't apply to it.
+- [ ] Chunked sparse grid (in the Rust engine): a hash map of fixed-size tiles that are allocated when activity reaches them and freed when they die out. Implements the engine interface; the boundary concept doesn't apply to it.
 - [ ] Viewport rendering for an unbounded plane (pan/zoom without limits, "fit pattern" button).
-- [ ] **HashLife** (memoized quadtree) as a separate engine for huge generation jumps (step 2ⁿ generations at once). Show the generation count in a large-number format.
+- [ ] **HashLife** (memoized quadtree, in Rust) as a separate engine for huge generation jumps (step 2ⁿ generations at once). Show the generation count in a large-number format.
 - [ ] A new route `/infinite` (or a mode toggle on `/2d`; decide and record why).
 
 **Done when:** a glider gun runs for 10⁶+ generations in HashLife with correct population counts versus known values; memory use stays bounded while the gun's output streams away.
@@ -199,7 +211,7 @@ Suggested prompt to start a phase in Claude Code:
 - [ ] Three.js renderer using `InstancedMesh` (one draw call for all live cells), orbit controls, and optionally coloring by state or age.
 - [ ] Editing in 3D: a movable slice plane where the user edits a 2D layer with the existing 2D tools; pattern stamping onto the active slice.
 - [ ] 3D import/export format (decide and document; probably a simple JSON or a layered RLE).
-- [ ] Performance: Worker/WASM engine from the start; decide whether rendering needs only the surface cells.
+- [ ] Performance: the engine runs in a Worker from the start; decide whether rendering needs only the surface cells.
 - [ ] Small-screen notice: 3D is desktop-only.
 
 **Done when:** a 64³ grid runs and renders smoothly on a mid-range laptop; slice editing works.
