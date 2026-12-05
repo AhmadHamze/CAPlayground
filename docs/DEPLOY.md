@@ -44,7 +44,7 @@ This gives every pushed branch the same checks as a production build, without de
 
 1. Open the Worker → **Settings** → **Build** → **Branch control**.
 2. Enable **preview builds** for non-production branches.
-3. Set the preview command to `npx wrangler versions upload`. This uploads the build as a separate version with its own preview URL; it does not replace the live site.
+3. Leave the preview command at its default, `npx wrangler preview`. It creates a Preview with its own URL and does not replace the live site. It needs the `previews` block in `wrangler.jsonc`, which is already there; without it, the build passes but the preview step fails with "Your Wrangler configuration is missing a `previews` block".
 
 From then on, pushing a branch shows a pass/fail build in Cloudflare (and, through the GitHub app, as a check next to the commit on GitHub).
 
