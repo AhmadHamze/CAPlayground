@@ -52,7 +52,7 @@ Optional: under **Build cache**, click **Enable** to cache the pnpm store betwee
 
 ## 4. Set up Web Analytics
 
-1. In the dashboard sidebar, open **Analytics & Logs** → **Web Analytics** → **Add a site**.
+1. In the dashboard sidebar, open **Observability** → **Analytics** → **Web analytics**.
 2. Enter the hostname `caplayground.<your-subdomain>.workers.dev`.
 3. If asked how to install, choose the **JavaScript snippet** (manual) option, not automatic setup; automatic setup only works for domains proxied through Cloudflare.
 4. The snippet looks like `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "abc123..."}'></script>`. Copy **only the token value** (`abc123...`). Don't paste the snippet anywhere; the build injects it.
@@ -65,9 +65,9 @@ The token isn't really a secret (it ends up in the page's HTML for every visitor
 
 ## 5. Check that everything works
 
-- [ ] `https://caplayground.<your-subdomain>.workers.dev` loads.
-- [ ] Go to `/2d` and **refresh the page**: it must not 404.
-- [ ] `/about` says "WebAssembly module loaded (interface v1)".
-- [ ] View the page source: the `cloudflareinsights` beacon script is near the end of `<body>`.
-- [ ] Within a few minutes of visiting, the visit appears in **Web Analytics** (ad blockers may hide your own visits; try a private window with extensions off).
-- [ ] A failing check blocks the build: on a throwaway branch, break a test (e.g. change an expected value in `src/engine/wasm.test.ts`), push it, and see the preview build fail in Cloudflare. Delete the branch afterwards.
+- [X] `https://caplayground.<your-subdomain>.workers.dev` loads.
+- [X] Go to `/2d` and **refresh the page**: it must not 404.
+- [X] `/about` says "WebAssembly module loaded (interface v1)".
+- [X] View the page source: the `cloudflareinsights` beacon script is near the end of `<body>`.
+- [X] Within a few minutes of visiting, the visit appears in **Web Analytics** (ad blockers may hide your own visits; try a private window with extensions off).
+- [X] A failing check blocks the build: on a throwaway branch, break a test (e.g. change an expected value in `src/engine/wasm.test.ts`), push it, and see the preview build fail in Cloudflare. Delete the branch afterwards.
