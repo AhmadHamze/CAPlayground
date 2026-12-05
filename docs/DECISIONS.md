@@ -1,0 +1,77 @@
+# Decisions
+
+One short entry per significant decision: date, decision, alternatives considered, why. Newest at the bottom.
+
+---
+
+### 2026-11-29 — Stack
+
+**Decision:** React + React Router + Vite + TypeScript (strict) for the site; Canvas 2D for rendering (Three.js later for 3D); Cloudflare Workers with Static Assets for hosting; Cloudflare Web Analytics.
+**Alternatives:** a framework with server rendering (Next.js, Remix/React Router framework mode); Svelte or plain DOM.
+**Why:** the site is a client-side tool with no backend, so server rendering adds nothing. React is limited to controls, layout and routing; everything performance-sensitive bypasses it. Cloudflare's free tier covers hosting, builds and cookie-less analytics.
+
+### 2026-11-29 — Rust engine from day one
+
+**Decision:** the simulation engine is written in Rust and compiled to WebAssembly from phase 1. A deliberately naive TypeScript stepper exists only in tests, to check the Rust engine against and as a benchmark baseline.
+**Alternatives:** a TypeScript engine first, with a Rust/WASM engine added later only if profiling showed TypeScript was too slow (the original plan).
+**Why:** learning Rust, and showing that an unfamiliar, demanding language is workable with AI, is a project goal. Writing the engine once avoids maintaining two implementations. The engine's design (flat byte buffers, lookup tables, a small interface) suits WASM well: one call per frame, cells read from WASM memory without copying.
+
+### 2026-11-29 — No wasm-pack, no wasm-bindgen
+
+**Decision:** build with plain `cargo build --target wasm32-unknown-unknown`, export `extern "C"` functions, and write the small TypeScript wrapper by hand.
+**Alternatives:** wasm-pack + wasm-bindgen (the classic toolchain).
+**Why:** the engine interface takes and returns numbers and buffer pointers, which raw exports handle directly. The working group behind wasm-pack was wound down in 2025. Fewer tools means fewer dependencies and nothing hidden between the Rust code and the JS that calls it.
+
+### 2026-11-29 — pnpm over npm
+
+**Decision:** pnpm, pinned via `packageManager`, with a 7-day `minimumReleaseAge`, `saveExact`, and dependency build scripts blocked (`strictDepBuilds`, the default, fails the install on any unreviewed build script).
+**Alternatives:** npm with `ignore-scripts=true` and `--before`.
+**Why:** pnpm has the safer defaults built in and a first-class release-age cooldown; most malicious package versions are caught and pulled within days.
+
+### 2026-11-29 — Biome over ESLint + Prettier
+
+**Decision:** Biome for TypeScript linting and formatting; `cargo clippy` and `rustfmt` for Rust. Markdown is excluded from Biome so doc diffs stay readable.
+**Alternatives:** ESLint + Prettier.
+**Why:** Biome is a single package with no dependency tree, versus hundreds of transitive packages. It has a restricted-imports rule for the layer boundaries.
+
+### 2026-11-29 — No state library
+
+**Decision:** UI settings live in a small store built on React's `useSyncExternalStore`.
+**Alternatives:** Zustand.
+**Why:** our settings store is a few dozen lines; the built-in hook does what Zustand would do for us here, with one dependency fewer.
+
+### 2026-11-29 — No GitHub Actions; Cloudflare Workers Builds deploys
+
+**Decision:** Cloudflare's Git integration builds and deploys on push to `main`. Its build command runs `pnpm check` before `pnpm build`, so a failing check blocks the deploy. Checks run locally before each commit.
+**Alternatives:** GitHub Actions CI plus a deploy step with a Cloudflare API token as a GitHub secret.
+**Why:** a single developer gains little from separate CI. This keeps the setup to one service and no API token in GitHub. Preview builds on non-production branches give the same checks on every pushed branch.
+
+### 2026-11-29 — Development on the host, no container
+
+**Decision:** develop directly on the host machine, relying on the dependency measures above.
+**Alternatives:** a Docker/Podman dev container to isolate `pnpm install`.
+**Why:** containers don't fully isolate (shared kernel; malware can write files in the mounted project that later run on the host, such as git hooks). More importantly, the same machine already installs npm and Ruby packages for other work, so hardening only this project barely changes the overall risk. Not worth the friction.
+
+### 2026-11-29 — Three tsconfigs, one per environment
+
+**Decision:** `tsconfig.core.json` (`src/engine`, `src/formats`: Web Worker types, no DOM), `tsconfig.app.json` (the rest of `src`: DOM), `tsconfig.node.json` (config, scripts, tests: Node). `pnpm typecheck` runs all three; `tsconfig.json` is a permissive editor-only config.
+**Alternatives:** a single tsconfig with an ESLint/Biome rule against DOM globals; TypeScript project references (`tsc -b`).
+**Why:** leaving the DOM types out turns any use of `document` or `window` in engine code into a type error, which is stricter than a lint rule. Project references require each project to list every file it touches, which breaks as soon as a test imports engine source.
+
+### 2026-11-29 — No @vitejs/plugin-react
+
+**Decision:** Vite compiles JSX itself; we don't use the React plugin.
+**Alternatives:** `@vitejs/plugin-react` for React Fast Refresh.
+**Why:** without it, editing a component reloads the page instead of patching it in place, which is acceptable for this app. The plugin brings Babel and its dependency tree. Revisit if reloads get annoying.
+
+### 2026-11-29 — Rust in the Cloudflare build: install rustup in the build command
+
+**Decision:** `scripts/cloudflare-build.sh` installs a minimal rustup when `cargo` is missing; `rust-toolchain.toml` then fetches the pinned toolchain and the WASM target.
+**Alternatives:** commit the built `.wasm` file, with a check that it's up to date.
+**Why:** the Workers Builds image has no Rust (it does have `curl` and `build-essential`). Generated files in git drift out of date and bloat history. The cost is a toolchain download on every build (Cloudflare's build cache covers package-manager stores, not rustup), well within the 20-minute build limit and 3,000 free build minutes a month.
+
+### 2026-11-29 — Wrangler only on Cloudflare's side
+
+**Decision:** `wrangler` is not a project dependency; Cloudflare's default deploy command (`npx wrangler deploy`) fetches it during the build.
+**Alternatives:** pin `wrangler` as a dev dependency.
+**Why:** wrangler is large and pulls in many packages, and we never deploy from this machine. If we need it locally (e.g. to test the config), we'll revisit.

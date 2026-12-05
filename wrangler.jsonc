@@ -1,0 +1,11 @@
+// Cloudflare Workers configuration. There is no Worker script: Cloudflare serves the files in
+// ./dist as static assets. See docs/DEPLOY.md.
+{
+  "name": "caplayground",
+  "compatibility_date": "2026-11-29",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths (e.g. /2d after a refresh) get index.html, and React Router takes over.
+    "not_found_handling": "single-page-application"
+  }
+}

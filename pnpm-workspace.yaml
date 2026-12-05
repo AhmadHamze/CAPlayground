@@ -1,0 +1,11 @@
+# pnpm settings (pnpm 11+ reads them from here, not .npmrc). See CLAUDE.md, "Dependencies and supply chain".
+
+# Never install a version published less than 7 days ago (value in minutes).
+minimumReleaseAge: 10080
+
+# Save exact versions (no ^ ranges).
+saveExact: true
+
+# Dependency install/build scripts are blocked unless listed here with a reason.
+# strictDepBuilds (default true) makes `pnpm install` fail on any unreviewed build script.
+allowBuilds: {}

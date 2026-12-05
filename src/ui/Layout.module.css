@@ -1,0 +1,38 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-weight: 700;
+  text-decoration: none;
+  color: inherit;
+}
+
+.nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.nav :global(a.active) {
+  font-weight: 700;
+}
+
+.main {
+  flex: 1;
+  padding: 1.25rem;
+  max-width: 60rem;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}

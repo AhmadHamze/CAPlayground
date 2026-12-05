@@ -1,0 +1,12 @@
+{
+  // Engine-side code that must run anywhere: the main thread, a Web Worker, or Node.
+  // Uses the Web Worker type library instead of the DOM one, so `document`, `window` and
+  // other page-only APIs are type errors here, while `WebAssembly` and `fetch` are available.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "WebWorker"],
+    "types": ["vite/client"]
+  },
+  "include": ["src/engine", "src/formats"],
+  "exclude": ["src/**/*.test.ts"]
+}

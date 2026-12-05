@@ -1,0 +1,65 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!!**/dist", "!!**/target", "!!src/engine/generated", "!**/*.md"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/engine/**", "src/formats/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-dom": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-dom/client": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-router": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-router/dom": "src/engine and src/formats must not depend on React (see CLAUDE.md, layer rules)."
+                },
+                "patterns": [
+                  {
+                    "group": ["**/ui", "**/ui/**", "**/render", "**/render/**"],
+                    "message": "src/engine and src/formats must not import from src/ui or src/render (dependencies point downward only)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

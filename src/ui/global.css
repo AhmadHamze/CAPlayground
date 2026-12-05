@@ -1,0 +1,28 @@
+:root {
+  --bg: #fafafa;
+  --fg: #1a1a1a;
+  --border: #ddd;
+  --link: #2554c7;
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161616;
+    --fg: #e8e8e8;
+    --border: #333;
+    --link: #8ab4ff;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+a {
+  color: var(--link);
+}

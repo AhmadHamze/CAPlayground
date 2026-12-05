@@ -1,0 +1,14 @@
+{
+  // Code that runs in Node: Vite config, build scripts, and tests.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // DOM is here only for the WebAssembly and BufferSource types, which @types/node lacks;
+    // Node provides both at runtime.
+    "lib": ["ES2024", "DOM"],
+    "types": ["node"],
+    // Node runs scripts/*.ts directly by stripping types, which only works for erasable syntax.
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["vite.config.ts", "vitest.config.ts", "scripts", "src/**/*.test.ts"]
+}

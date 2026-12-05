@@ -40,7 +40,7 @@ The owner (Ahmad) is a full-stack developer with a math background. Development 
 Development happens directly on the host (no container — decided, see `docs/DECISIONS.md`). We keep the dependency surface small with measures that cost nothing:
 
 - **Do not add a dependency** (npm package or Rust crate) without stating in your plan what it is for and why the platform or existing code can't do it. The engine crate should stay at zero dependencies.
-- Exact versions only (`save-exact`), and the lockfile is always committed. Use `pnpm install --frozen-lockfile` when nothing is meant to change.
+- Exact versions only (`saveExact` in `pnpm-workspace.yaml`), and the lockfile is always committed. Use `pnpm install --frozen-lockfile` when nothing is meant to change.
 - pnpm's default of **not running dependency install scripts** stays on. If a package truly needs its build script, allowlist it explicitly and record why.
 - A **release-age cooldown** (`minimumReleaseAge`, 7 days) so freshly published — and possibly compromised — versions are never installed.
 - Never upgrade dependencies as a side effect of another task. Upgrades are their own commit, and the lockfile diff is worth a look.
@@ -113,6 +113,7 @@ These exist so that later phases (multi-state, hex cells, custom rules, Web Work
 3. **Engine work is test-first.** Use known CA behavior as fixtures: a blinker has period 2; a block is still; a glider moves (1, 1) every 4 generations; a Gosper glider gun has period 30; wrap-around keeps population counts that dead edges don't. Put pattern fixtures in `fixtures/` as data (RLE plus expected result) so they are readable without knowing Rust and shared by both test suites.
 4. **Before each commit**, run `pnpm check` (typecheck, lint and all tests, Rust and TS). It must pass. There is no CI; the Cloudflare build runs the same checks and refuses to deploy if they fail, but that is the last line of defense, not the first.
 5. **Small commits** with conventional-commit style messages (`feat(engine): …`, `fix(render): …`, `test: …`, `docs: …`).
+   - **Branch workflow:** never commit to `main`. Each task gets its own branch off an up-to-date `main` (e.g. `phase-1/engine-core`, `docs/...`), which is pushed to GitHub and merged there by Ahmad, so every change has an online record. Commit or push only when asked; never merge.
 6. **Keep docs current.**
    - Tick items off in `docs/ROADMAP.md` as they are completed.
    - Record significant decisions in `docs/DECISIONS.md` (date, decision, alternatives considered, why). One short entry each.
@@ -129,8 +130,8 @@ These are set up in phase 0. Keep this list accurate if scripts change.
 - `pnpm build:wasm` — compile `crates/engine` to WASM only
 - `pnpm preview` — serve the production build locally
 - `pnpm test` — `cargo test` plus Vitest, once; `pnpm test:watch` for Vitest watch mode
-- `pnpm typecheck` — `tsc` over every tsconfig (no emit)
+- `pnpm typecheck` — `tsc` over the three environment tsconfigs (core, app, node)
 - `pnpm lint` — Biome check, `cargo clippy`, `cargo fmt --check`; `pnpm format` to fix formatting
 - `pnpm check` — typecheck + lint + test; run before every commit
-- `pnpm bench` — engine benchmarks (native Rust, WASM in Node, TS reference)
+- `pnpm bench` — engine benchmarks (native Rust, WASM in Node, TS reference); added in phase 1
 - Deployment is automatic: pushing to `main` triggers a Cloudflare Workers Build.
