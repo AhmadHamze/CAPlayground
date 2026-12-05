@@ -1,0 +1,21 @@
+{
+  // Biome formats and lints this project; Prettier must not touch it.
+  "prettier.enable": false,
+
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "biomejs.biome",
+  "editor.codeActionsOnSave": {
+    "source.organizeImports.biome": "explicit",
+    "source.fixAll.biome": "explicit"
+  },
+
+  // Biome doesn't format Markdown here (doc diffs stay readable), so don't format it on save.
+  "[markdown]": {
+    "editor.formatOnSave": false
+  },
+
+  // Rust is formatted by rustfmt through the rust-analyzer extension.
+  "[rust]": {
+    "editor.defaultFormatter": "rust-lang.rust-analyzer"
+  }
+}

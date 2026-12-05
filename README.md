@@ -9,6 +9,7 @@ A non-commercial side project, built in small steps. See [the roadmap](docs/ROAD
 - **Node.js 24+** (see `.nvmrc`)
 - **pnpm**: run `corepack enable pnpm` once (or `npm install -g pnpm` on Node 25+). The exact version is pinned in `package.json` and selected automatically.
 - **Rust** via [rustup](https://rustup.rs). The first `cargo` run in this repo installs the pinned toolchain and the WebAssembly target from `rust-toolchain.toml`.
+- **VS Code** (optional): install the recommended extensions (Biome, rust-analyzer). The workspace settings in `.vscode/` format on save with Biome and turn Prettier off for this project.
 
 ## Getting started
 
