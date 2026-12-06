@@ -3,7 +3,7 @@
 
 /** The WASM interface version this wrapper was written for. Must equal `ABI_VERSION` in
  * `crates/engine/src/lib.rs`. */
-export const EXPECTED_ABI_VERSION = 1;
+export const EXPECTED_ABI_VERSION = 2;
 
 /** The engine module after loading. Grows into the full engine interface in phase 1. */
 export interface EngineModule {

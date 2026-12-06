@@ -21,4 +21,4 @@ pub mod wasm_api;
 /// Bump it whenever an exported function is added, removed or changes meaning. The wrapper
 /// refuses to run against a module whose version differs from the one it was written for,
 /// so a stale `.wasm` file fails loudly instead of misbehaving.
-pub const ABI_VERSION: u32 = 1;
+pub const ABI_VERSION: u32 = 2;

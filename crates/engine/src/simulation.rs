@@ -24,6 +24,11 @@ pub enum SimulationError {
     },
     /// A random density outside 0..=1 (or not a number).
     InvalidDensity(f64),
+    /// A cell array whose length doesn't match the grid.
+    CellCount {
+        expected: usize,
+        actual: usize,
+    },
     /// A pattern wider or taller than the grid; wrapping would overlap it with itself.
     PatternTooLarge {
         pattern: (usize, usize),
@@ -41,6 +46,9 @@ impl fmt::Display for SimulationError {
             }
             SimulationError::InvalidDensity(d) => {
                 write!(f, "density {d} is invalid: it must be between 0 and 1")
+            }
+            SimulationError::CellCount { expected, actual } => {
+                write!(f, "expected {expected} cells, got {actual}")
             }
             SimulationError::PatternTooLarge { pattern, grid } => write!(
                 f,
@@ -237,6 +245,25 @@ impl Simulation {
             for px in 0..pattern.width() {
                 self.grid
                     .set((x + px) % width, (y + py) % height, pattern.get(px, py));
+            }
+        }
+        Ok(())
+    }
+
+    /// Replaces every visible cell from `cells`, row-major (`width × height` states), e.g. when
+    /// restoring serialized state.
+    pub fn set_cells(&mut self, cells: &[u8]) -> Result<(), SimulationError> {
+        let (width, height) = (self.width(), self.height());
+        if cells.len() != width * height {
+            return Err(SimulationError::CellCount {
+                expected: width * height,
+                actual: cells.len(),
+            });
+        }
+        // `chunks_exact(width)` splits the slice into rows of exactly `width` cells.
+        for (y, row) in cells.chunks_exact(width).enumerate() {
+            for (x, &state) in row.iter().enumerate() {
+                self.grid.set(x, y, state);
             }
         }
         Ok(())
@@ -466,6 +493,21 @@ pub(crate) mod tests {
                 }
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    fn set_cells_replaces_the_grid_row_by_row() {
+        let mut s = sim(3, 2, Boundary::Dead, &[(0, 0)]);
+        s.set_cells(&[0, 1, 0, 0, 0, 2]).unwrap();
+        assert_eq!(live(&s), vec![(1, 0), (2, 1)]);
+        assert_eq!(s.get(2, 1), Ok(2));
+        assert_eq!(
+            s.set_cells(&[0; 5]),
+            Err(SimulationError::CellCount {
+                expected: 6,
+                actual: 5
+            })
         );
     }
 
