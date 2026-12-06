@@ -7,6 +7,7 @@
 pub mod boundary;
 pub mod grid;
 pub mod rng;
+pub mod rule;
 pub mod topology;
 pub mod wasm_api;
 
