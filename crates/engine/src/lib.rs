@@ -4,7 +4,9 @@
 //! as a WebAssembly module for the website, and as a normal Rust library for native tests
 //! and benchmarks.
 
+pub mod grid;
 pub mod rng;
+pub mod topology;
 pub mod wasm_api;
 
 /// Version of the interface between this crate and its TypeScript wrapper
