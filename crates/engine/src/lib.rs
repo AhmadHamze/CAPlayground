@@ -8,6 +8,8 @@ pub mod boundary;
 pub mod grid;
 pub mod rng;
 pub mod rule;
+pub mod simulation;
+pub mod stepper;
 pub mod topology;
 pub mod wasm_api;
 
