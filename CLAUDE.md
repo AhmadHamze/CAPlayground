@@ -134,5 +134,5 @@ These are set up in phase 0. Keep this list accurate if scripts change.
 - `pnpm typecheck` — `tsc` over the three environment tsconfigs (core, app, node)
 - `pnpm lint` — Biome check, `cargo clippy`, `cargo fmt --check`; `pnpm format` to fix formatting
 - `pnpm check` — typecheck + lint + test; run before every commit
-- `pnpm bench` — engine benchmarks (native Rust, WASM in Node, TS reference); added in phase 1
+- `pnpm bench` — engine benchmarks: native Rust, then WASM vs. the TS reference stepper in Node
 - Deployment is automatic: pushing to `main` triggers a Cloudflare Workers Build.

@@ -87,3 +87,21 @@ One short entry per significant decision: date, decision, alternatives considere
 **Decision:** stamping a pattern overwrites the whole rectangle it covers (dead pattern cells clear the grid cells under them), and always wraps around the grid edges, even when the boundary condition is `dead`. A pattern larger than the grid in either dimension is rejected. Transforms are quarter turns clockwise with an optional left-right mirror applied first (the 8 symmetries of the square).
 **Alternatives:** "or" mode (only set live cells, Golly's default paste mode); clipping at dead edges.
 **Why:** overwriting makes a stamp predictable: what you see in the placement preview is exactly what the area will contain. Wrapping everywhere keeps one rule and leaves edge placement to the user. Easy to revisit; stamp logic lives in one engine function.
+
+### 2026-12-06 — Engine API details (phase 1)
+
+**Decision:**
+- `clear` and `randomize` reset the generation counter to 0; single-cell edits and stamps don't.
+- `resize` keeps content centered; when the size difference is odd, the extra cell is added on the right/bottom when growing and removed from the left/top when shrinking.
+- Only state 1 counts as a live neighbor (ready for Generations rules, where dying states don't count); a cell in a state the current rule doesn't know dies.
+- The generation counter crosses the boundary as an `f64` (exact to 2^53) rather than a 64-bit integer, which JavaScript would receive as a `BigInt`.
+- Several engines can exist at once: each is a handle; JS must call `dispose()`.
+- `SimulationState` (version 1) is a plain object with the cells as a `Uint8Array`, defined in TypeScript; encoding it into bytes or a URL is phase 3.
+**Alternatives:** a single global engine in the module; `BigInt` generations; keeping generation on clear.
+**Why:** each choice keeps the API predictable for the UI (a cleared or randomized grid is a fresh start) and avoids JS friction (`BigInt` doesn't mix with ordinary numbers), while leaving room for multiple simulations on one page (e.g. landing-page demos).
+
+### 2026-12-06 — Fixture format: RLE with `#C test:` lines
+
+**Decision:** shared test fixtures are ordinary RLE files with expectations in `#C test:` comment lines (`still`, `oscillator`, `spaceship`, `population`, `evolve`); bounded grids use Golly's `:T`/`:P` rule suffixes. Documented in `fixtures/README.md`.
+**Alternatives:** JSON or TOML manifests next to the patterns.
+**Why:** the Rust crate has no dependencies, so it couldn't parse JSON/TOML without writing a parser; it already parses RLE. The files stay valid RLE that Golly can open, and the expectations are readable without knowing Rust.

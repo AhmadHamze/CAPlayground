@@ -38,22 +38,22 @@ Suggested prompt to start a phase in Claude Code:
 
 **Goal:** a pure, tested Rust simulation engine for Life-like rules on a bounded square grid, usable from TypeScript through the engine interface. No UI yet.
 
-- [ ] Decide where the RLE/CSV parsers live (TS in `src/formats/` or Rust) and record it in DECISIONS.md. Phase 1 tests need a minimal RLE reader for `fixtures/` either way.
-- [ ] Define the TS engine interface in `src/engine/` (create/resize, `step(n)`, edit operations, read access, serialize/deserialize, generation counter, population count) and the serializable state type.
-- [ ] Rust grid: flat `Vec<u8>` double buffer with a halo border.
-- [ ] Topology abstraction, implemented for **square / Moore** (8 neighbors). Write it so von Neumann and hexagonal can be added later as data (offset lists), not as new stepping code.
-- [ ] Boundary conditions: `dead` and `wrap`, applied by filling the halo before each step. Leave a clear spot for `reflect` later.
-- [ ] Rule parser registry with a first parser for **B/S notation** (`B3/S23`; also accept `23/3` S/B legacy notation). Validate input and return helpful error messages (shown in the UI in phase 2). Compile to a (state, count) lookup table. Also accept a raw lookup table.
-- [ ] Edit operations: set/toggle cell, clear, randomize(density, seed), stamp(pattern, x, y, rotation, flip). A small seedable RNG written in the crate (e.g. a PCG or xorshift variant, no crate) so tests and shared links are reproducible.
-- [ ] WASM boundary module: `extern "C"` exports, UTF-8 string passing for rules and errors, a pointer to the current cell buffer. All `unsafe` stays here.
-- [ ] TS `WasmEngine` implementing the engine interface: loads the module, wraps the exports, re-creates memory views after calls that can allocate (see CLAUDE.md, "The WASM boundary").
-- [ ] Serialization of full state (dimensions, topology id, boundary, rule string, generation, cells).
-- [ ] Naive TS reference stepper (tests and benchmarks only, see CLAUDE.md engine constraint 8).
-- [ ] Tests:
-  - [ ] Rust (`cargo test`), driven by `fixtures/` where possible: still lifes, oscillators (blinker period 2, pulsar period 3), glider displacement, wrap-around vs dead-edge behavior at corners, rule parsing (valid/invalid cases), a few non-Life rules (HighLife `B36/S23`, Seeds `B2/S`), stamp with rotation/flip.
-  - [ ] TS (Vitest) against the WASM build: the interface contract, string/error passing, memory views staying valid across resize, serialize → deserialize round-trip.
-  - [ ] Differential test: the WASM engine and the TS reference stepper agree on random grids under both boundary conditions over many generations.
-- [ ] Benchmarks (`pnpm bench`) timing N generations on 256², 512² and 1024² random grids for (a) native Rust, (b) WASM in Node, (c) the TS reference stepper. Use a plain timing binary with `std::time::Instant`, not a benchmark crate. Record the baseline in DEVLOG.md.
+- [x] Decide where the RLE/CSV parsers live (TS in `src/formats/` or Rust) and record it in DECISIONS.md. Phase 1 tests need a minimal RLE reader for `fixtures/` either way.
+- [x] Define the TS engine interface in `src/engine/` (create/resize, `step(n)`, edit operations, read access, serialize/deserialize, generation counter, population count) and the serializable state type.
+- [x] Rust grid: flat `Vec<u8>` double buffer with a halo border.
+- [x] Topology abstraction, implemented for **square / Moore** (8 neighbors). Write it so von Neumann and hexagonal can be added later as data (offset lists), not as new stepping code.
+- [x] Boundary conditions: `dead` and `wrap`, applied by filling the halo before each step. Leave a clear spot for `reflect` later.
+- [x] Rule parser registry with a first parser for **B/S notation** (`B3/S23`; also accept `23/3` S/B legacy notation). Validate input and return helpful error messages (shown in the UI in phase 2). Compile to a (state, count) lookup table. Also accept a raw lookup table.
+- [x] Edit operations: set/toggle cell, clear, randomize(density, seed), stamp(pattern, x, y, rotation, flip). A small seedable RNG written in the crate (e.g. a PCG or xorshift variant, no crate) so tests and shared links are reproducible.
+- [x] WASM boundary module: `extern "C"` exports, UTF-8 string passing for rules and errors, a pointer to the current cell buffer. All `unsafe` stays here.
+- [x] TS `WasmEngine` implementing the engine interface: loads the module, wraps the exports, re-creates memory views after calls that can allocate (see CLAUDE.md, "The WASM boundary").
+- [x] Serialization of full state (dimensions, topology id, boundary, rule string, generation, cells).
+- [x] Naive TS reference stepper (tests and benchmarks only, see CLAUDE.md engine constraint 8).
+- [x] Tests:
+  - [x] Rust (`cargo test`), driven by `fixtures/` where possible: still lifes, oscillators (blinker period 2, pulsar period 3), glider displacement, wrap-around vs dead-edge behavior at corners, rule parsing (valid/invalid cases), a few non-Life rules (HighLife `B36/S23`, Seeds `B2/S`), stamp with rotation/flip.
+  - [x] TS (Vitest) against the WASM build: the interface contract, string/error passing, memory views staying valid across resize, serialize → deserialize round-trip.
+  - [x] Differential test: the WASM engine and the TS reference stepper agree on random grids under both boundary conditions over many generations.
+- [x] Benchmarks (`pnpm bench`) timing N generations on 256², 512² and 1024² random grids for (a) native Rust, (b) WASM in Node, (c) the TS reference stepper. Use a plain timing binary with `std::time::Instant`, not a benchmark crate. Record the baseline in DEVLOG.md.
 
 **Done when:** all tests pass; the engine crate has zero dependencies and `unsafe` exists only in the boundary module; `src/engine/` passes the no-DOM type check; the benchmark baseline is recorded.
 
@@ -90,9 +90,9 @@ Suggested prompt to start a phase in Claude Code:
 
 **Goal:** patterns move in and out of the site easily, including links into blog posts.
 
-- [ ] RLE parser and writer, in TS (`src/formats/`) or Rust per the phase 1 decision (header, comments, run lengths, line wrapping at 70 chars, Golly `:T`/`:P` bounded-grid suffixes, app-specific `#C` lines for anything else). Parse multi-state RLE now even though only 2 states render, so phase 6 has it ready.
+- [ ] RLE in Rust (`crates/engine/src/formats/rle.rs`; decided in phase 1). Phase 1 already reads the header, `#` comments, 2-state run lengths and Golly `:T`/`:P` bounded-grid suffixes. Still to do: the **writer** (line wrapping at 70 chars, app-specific `#C` lines for anything RLE can't express) and **multi-state** symbols (`.`, `A`–`X`, `pA`…), parsed now even though only 2 states render, so phase 6 has them ready. The TS side already gets parsed RLE through `EngineModule.parseRle`.
 - [ ] Round-trip tests: parse → write → parse gives identical state. Include real-world RLE samples with comments and odd whitespace.
-- [ ] CSV export and import (integers, rows = lines).
+- [ ] CSV export and import (integers, rows = lines), in Rust next to RLE.
 - [ ] UI: "Download" menu (RLE, CSV, PNG snapshot); "Import" via file picker, drag-and-drop onto the grid, and pasting RLE text into a dialog. Importing a pattern larger than the grid asks whether to resize.
 - [ ] Shareable URL: the serialized state compressed (e.g. with the browser's built-in `CompressionStream`, or a tiny well-known library if needed) and base64url-encoded in the hash. "Copy link" button. Opening the link restores the exact configuration, paused.
 - [ ] Optional `?embed=1` mode: a minimal UI (grid + play/pause) for embedding in an iframe on the personal blog.
@@ -126,6 +126,9 @@ Suggested prompt to start a phase in Claude Code:
 **Goal:** bigger grids, smooth UI, and measurements to justify later work.
 
 - [ ] Profile at 1024² and 2048². Record results in DEVLOG.md.
+- [ ] Find out why the WASM build runs ~10–15% faster than native Rust in the phase 1 baseline (see DEVLOG) before optimizing; the answer may point at the real bottleneck.
+- [ ] Population is counted on demand (a full scan). If profiling shows it matters, keep a running count in the stepper and edits instead.
+- [ ] Shrink the `.wasm` (107 KiB, 41 KiB gzipped after phase 1, mostly string formatting for error messages): try `opt-level = "s"` outside the hot loop, `wasm-opt`, or leaner error formatting. Measure load time before and after.
 - [ ] Move the engine (the WASM instance) into a **Web Worker** behind the same engine interface (a proxy implementation). Transfer frames with transferable buffers or a `SharedArrayBuffer` (the latter needs COOP/COEP headers, so document what that requires on Cloudflare before choosing it).
 - [ ] Optimize the Rust stepper based on the profile (e.g. running neighbor sums, skipping inactive regions). Keep every optimization behind the tests, including the differential test against the TS reference stepper.
 - [ ] Measure the JS ↔ WASM boundary cost per frame (calls, view re-creation, `ImageData` fill) separately from stepping time; at small grids it may dominate.
@@ -148,6 +151,7 @@ Suggested prompt to start a phase in Claude Code:
 - [ ] **MAP rules** (the Golly/LifeViewer format: a base64-encoded 512-bit table). This is fully general for 2-state Moore rules. Every rule above can also be exported as a MAP string.
 - [ ] **Visual rule editor**: shows the neighborhood configurations (grouped by symmetry so there are 102 classes instead of 512 cases) and lets the user click which ones produce a live cell. It outputs a MAP or Hensel string, so rules created in the editor are shareable like any other rule.
 - [ ] **Code rules**: the user writes a small JavaScript function `(cellState, neighborStates) → nextState`. It runs in a sandboxed Worker. Where the state space is small enough (2-state Moore = 512 inputs; multi-state totalistic = states × counts), the app enumerates every input once and compiles the function into a lookup table, so it runs as fast as a built-in rule. Code from a shared link or imported file never runs without an explicit "Run this code?" confirmation.
+- [ ] Expose raw lookup-table rules to TypeScript (Rust already has `CompiledRule::from_table` and `Simulation::set_compiled_rule` since phase 1). Decide how a table rule is serialized, since `SimulationState.rule` is a string today (probably as its MAP string).
 
 **Done when:** each rule family has parser tests plus at least one known-pattern behavior test; a rule made in the editor round-trips through a shared URL.
 
