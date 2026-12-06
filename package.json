@@ -17,7 +17,8 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
     "lint": "biome check . && cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all --check",
     "format": "biome check --write . && cargo fmt --all",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "bench": "cargo run --release -q -p ca-engine --example bench && pnpm build:wasm && vitest bench --run --reporter=verbose"
   },
   "dependencies": {
     "react": "19.3.1",

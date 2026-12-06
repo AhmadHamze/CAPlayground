@@ -25,3 +25,40 @@ Notable findings, newest at the bottom: benchmarks with numbers, bugs that taugh
 - **TypeScript project references vs tests.** Splitting type checking into per-environment projects with `tsc -b` failed as soon as a test imported engine source ("file is not listed within the file list of project"). Three independent `tsc -p` runs do the same job without that constraint.
 - **Leaving out the DOM types is a good layer check.** Type-checking `src/engine` with the Web Worker library instead of the DOM one makes `document` a compile error ("Cannot find name 'document'"), stricter than any lint rule.
 - **Rust 2024 marks `no_mangle` as unsafe.** An export is now written `#[unsafe(no_mangle)]`, because two exports with the same symbol name would be undefined behavior the compiler can't rule out. Combined with clippy's `undocumented_unsafe_blocks` (set to deny), every `unsafe` block now has to carry a `// SAFETY:` comment or the build fails.
+
+---
+
+## 2026-12-06 — Phase 1: the engine core, and a first baseline
+
+**Baseline benchmark.** Random 30% soup (seed 42), Life (B3/S23) on a torus, AMD Ryzen 7 PRO 3700U (laptop), Node 24. Native Rust is a plain `std::time::Instant` loop (`cargo run --release --example bench`); WASM and the TypeScript reference run in Node via Vitest 5's benchmark mode. `pnpm bench` runs all three.
+
+| Grid | Native Rust | WASM in Node | Naive TS reference |
+|---|---|---|---|
+| 256² | ~2,160 gens/s (7.0 ns/cell) | ~2,420 gens/s (6.3 ns/cell) | ~245 gens/s (62 ns/cell) |
+| 512² | ~520 gens/s (7.3 ns/cell) | ~606 gens/s (6.3 ns/cell) | ~59 gens/s (65 ns/cell) |
+| 1024² | ~128 gens/s (7.5 ns/cell) | ~145 gens/s (6.6 ns/cell) | ~14.6 gens/s (65 ns/cell) |
+
+- **WASM is ~10× faster than the naive TypeScript stepper** at every size. Not a fair fight (the reference is deliberately simple), but it is the baseline the roadmap asked for.
+- **Surprise: the WASM build beats native Rust by ~10–15%**, consistently across repeated runs. Same source, same algorithm. Unverified hypothesis: on `wasm32`, `usize` is 32 bits, so index arithmetic is narrower; or V8 eliminates bounds checks that LLVM keeps natively. Worth profiling in phase 5 before optimizing anything.
+- **Cost per cell is flat** (~7 ns native) from 256² to 1024²: at 1–2 bytes of buffer per cell, even 1024² (2 MiB for both buffers) is cache-friendly enough that memory isn't the bottleneck yet. The stepper is a generic loop over 8 neighbor offsets with bounds-checked indexing. Plenty of room.
+- 2,400 generations/s at 256² is 40× what phase 2's "60 steps/s at 256²" target needs.
+
+**The `.wasm` grew from 350 bytes to 107 KiB** (41 KiB gzipped) once the real engine landed. Most of it is Rust's string formatting machinery (`format!`, `Display`) behind the human-readable error messages, plus the RLE parser. Fine for now; candidates for phase 5: `opt-level = "s"` for non-hot code, `wasm-opt`, or leaner error formatting.
+
+**A glider flying into a dead corner becomes a block.** On an 8×8 grid with dead edges, the glider reaches the bottom-right corner around generation 20 and has settled into a 2×2 block by generation 40. Three independent implementations agree: the Rust engine, the TypeScript reference stepper, and a throwaway Python script used to write the fixture. On an 8×8 torus the same glider just keeps flying: it is back at its exact starting state every 32 generations and has 5 cells forever.
+
+**Lessons from the JS ↔ WASM boundary:**
+- **JavaScript numbers are silently coerced.** Passing `1.5` to a WASM `u32` parameter truncates it to 1; passing `-1` wraps it to 4,294,967,295. The TypeScript wrapper validates every integer argument and throws a `RangeError` instead, so bad input never reaches Rust looking valid.
+- **Growing memory detaches views.** The test resizes an 8×8 grid to 3000×3000; afterwards the old `Uint8Array` view has `byteLength === 0` (its buffer was detached) while a freshly fetched view reads the centered cell correctly. Hence the rule: fetch `engine.cells()` anew every time.
+- **Pointers come back signed.** WASM returns `i32`, so a pointer above 2 GiB would read as negative in JS; the wrapper reads pointers with `>>> 0`.
+- **`panic = "abort"` makes input validation mandatory.** A panic would kill the whole instance, so every export validates its input and returns an error code, and Rust code returns `Result` for anything a user can get wrong.
+
+**Rust lessons:**
+- Handing a Rust object to JavaScript: `Box::into_raw(Box::new(sim))` gives a raw pointer and gives up ownership; `Box::from_raw` takes it back so it can be dropped. Every export that takes such a pointer is an `unsafe fn` with a written safety contract; clippy's `undocumented_unsafe_blocks` (set to deny) caught three blocks whose comments said `SAFETY (…)` instead of `SAFETY:`.
+- Reading one buffer while writing the other: two `&self.current` / `&mut self.next` borrows from one method are fine because the compiler sees they're different fields, while two method calls (`grid.current()`, `grid.next_mut()`) would be rejected.
+- `rem_euclid` instead of `%` for wrap-around: in Rust (as in C and JS), `-1 % 5 == -1`.
+- Overflow is a bug by default (debug builds panic), so the RNG says what it means with `wrapping_mul` / `wrapping_add`.
+
+**Process note.** Twice a new test failed and the engine was right: the expectations I had worked out by hand were wrong (a period-2 blinker after 4 generations is horizontal, not vertical; a rotated glider's wrapped cells). Independent oracles (fixtures checked by three implementations, the differential test) are what make that easy to tell apart.
+
+**Tooling note.** Vitest 5 redesigned benchmarking: `bench` is no longer a top-level import but a fixture of the test context (`test("…", async ({ bench }) => bench.compare(bench("a", fn), bench("b", fn)))`), and results print with `--reporter=verbose`.
