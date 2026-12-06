@@ -75,3 +75,15 @@ One short entry per significant decision: date, decision, alternatives considere
 **Decision:** `wrangler` is not a project dependency; Cloudflare's default deploy command (`npx wrangler deploy`) fetches it during the build.
 **Alternatives:** pin `wrangler` as a dev dependency.
 **Why:** wrangler is large and pulls in many packages, and we never deploy from this machine. If we need it locally (e.g. to test the config), we'll revisit.
+
+### 2026-12-06 — Pattern text formats (RLE, CSV) in Rust
+
+**Decision:** RLE (and later CSV) is parsed and written in the Rust crate (`crates/engine/src/formats/`), exposed to TypeScript through WASM. `src/formats/` keeps only format code that needs browser APIs (URL encoding with `CompressionStream`).
+**Alternatives:** parsers in TypeScript (`src/formats/`), as originally planned.
+**Why:** the shared test fixtures are RLE files, so the Rust tests need an RLE reader anyway; a TypeScript one as well would mean two parsers that can disagree. With one parser, native tests, WASM tests and the UI read patterns identically. String parsing is also a low-risk way to learn Rust's iterators, `Result` and error types.
+
+### 2026-12-06 — Stamp semantics
+
+**Decision:** stamping a pattern overwrites the whole rectangle it covers (dead pattern cells clear the grid cells under them), and always wraps around the grid edges, even when the boundary condition is `dead`. A pattern larger than the grid in either dimension is rejected. Transforms are quarter turns clockwise with an optional left-right mirror applied first (the 8 symmetries of the square).
+**Alternatives:** "or" mode (only set live cells, Golly's default paste mode); clipping at dead edges.
+**Why:** overwriting makes a stamp predictable: what you see in the placement preview is exactly what the area will contain. Wrapping everywhere keeps one rule and leaves edge placement to the user. Easy to revisit; stamp logic lives in one engine function.
