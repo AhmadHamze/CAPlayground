@@ -5,6 +5,8 @@ use std::fmt;
 
 use crate::boundary::Boundary;
 use crate::grid::{Grid, GridError};
+use crate::pattern::{Pattern, Transform};
+use crate::rng::{DEFAULT_STREAM, Pcg32};
 use crate::rule::{CompiledRule, RuleError, parse_rule};
 use crate::stepper;
 use crate::topology::Topology;
@@ -20,6 +22,13 @@ pub enum SimulationError {
         x: usize,
         y: usize,
     },
+    /// A random density outside 0..=1 (or not a number).
+    InvalidDensity(f64),
+    /// A pattern wider or taller than the grid; wrapping would overlap it with itself.
+    PatternTooLarge {
+        pattern: (usize, usize),
+        grid: (usize, usize),
+    },
 }
 
 impl fmt::Display for SimulationError {
@@ -30,6 +39,14 @@ impl fmt::Display for SimulationError {
             SimulationError::OutOfBounds { x, y } => {
                 write!(f, "cell ({x}, {y}) is outside the grid")
             }
+            SimulationError::InvalidDensity(d) => {
+                write!(f, "density {d} is invalid: it must be between 0 and 1")
+            }
+            SimulationError::PatternTooLarge { pattern, grid } => write!(
+                f,
+                "the {}×{} pattern doesn't fit on the {}×{} grid",
+                pattern.0, pattern.1, grid.0, grid.1
+            ),
         }
     }
 }
@@ -148,6 +165,83 @@ impl Simulation {
         Ok(())
     }
 
+    /// Toggles cell `(x, y)`: dead becomes 1, any other state becomes dead.
+    pub fn toggle(&mut self, x: usize, y: usize) -> Result<(), SimulationError> {
+        let state = self.get(x, y)?;
+        self.grid.set(x, y, if state == 0 { 1 } else { 0 });
+        Ok(())
+    }
+
+    /// Kills every cell and resets the generation counter.
+    pub fn clear(&mut self) {
+        self.grid.clear();
+        self.generation = 0;
+    }
+
+    /// Fills the grid at random: each cell becomes 1 with probability `density`, else dead.
+    /// The same seed always gives the same grid. Resets the generation counter.
+    pub fn randomize(&mut self, density: f64, seed: u32) -> Result<(), SimulationError> {
+        if !(0.0..=1.0).contains(&density) {
+            // Also catches NaN: NaN is not contained in any range.
+            return Err(SimulationError::InvalidDensity(density));
+        }
+        let mut rng = Pcg32::new(u64::from(seed), DEFAULT_STREAM);
+        for y in 0..self.height() {
+            for x in 0..self.width() {
+                self.grid.set(x, y, u8::from(rng.chance(density)));
+            }
+        }
+        self.generation = 0;
+        Ok(())
+    }
+
+    /// Changes the grid size, keeping the content centered: growing adds equal margins (the
+    /// extra cell, if odd, goes right/bottom); shrinking crops equally (the extra cell, if odd,
+    /// comes off the left/top). Rule, boundary and generation are kept.
+    pub fn resize(&mut self, width: usize, height: usize) -> Result<(), SimulationError> {
+        let mut grid = Grid::new(width, height, self.topology.halo())?;
+        let offset_x = (width as isize - self.width() as isize).div_euclid(2);
+        let offset_y = (height as isize - self.height() as isize).div_euclid(2);
+        for y in 0..self.height() {
+            for x in 0..self.width() {
+                let (nx, ny) = (x as isize + offset_x, y as isize + offset_y);
+                if nx >= 0 && ny >= 0 && grid.contains(nx as usize, ny as usize) {
+                    grid.set(nx as usize, ny as usize, self.grid.get(x, y));
+                }
+            }
+        }
+        self.grid = grid;
+        Ok(())
+    }
+
+    /// Stamps `pattern`, transformed, with its top-left corner at `(x, y)`. Overwrites the whole
+    /// rectangle it covers (dead pattern cells clear the grid) and wraps around the grid edges
+    /// whatever the boundary condition.
+    pub fn stamp(
+        &mut self,
+        pattern: &Pattern,
+        x: usize,
+        y: usize,
+        transform: Transform,
+    ) -> Result<(), SimulationError> {
+        self.check(x, y)?;
+        let pattern = pattern.transformed(transform);
+        let (width, height) = (self.width(), self.height());
+        if pattern.width() > width || pattern.height() > height {
+            return Err(SimulationError::PatternTooLarge {
+                pattern: (pattern.width(), pattern.height()),
+                grid: (width, height),
+            });
+        }
+        for py in 0..pattern.height() {
+            for px in 0..pattern.width() {
+                self.grid
+                    .set((x + px) % width, (y + py) % height, pattern.get(px, py));
+            }
+        }
+        Ok(())
+    }
+
     /// Number of non-dead cells.
     pub fn population(&self) -> usize {
         self.grid.cells().filter(|&s| s != 0).count()
@@ -239,6 +333,140 @@ pub(crate) mod tests {
             Err(SimulationError::OutOfBounds { x: 3, y: 0 })
         );
         assert!(s.set(0, 3, 1).is_err());
+    }
+
+    #[test]
+    fn toggle_flips_between_dead_and_alive() {
+        let mut s = sim(3, 3, Boundary::Dead, &[]);
+        s.toggle(1, 1).unwrap();
+        assert_eq!(s.get(1, 1), Ok(1));
+        s.set(0, 0, 3).unwrap();
+        s.toggle(0, 0).unwrap();
+        s.toggle(1, 1).unwrap();
+        assert_eq!(s.population(), 0);
+        assert!(s.toggle(3, 3).is_err());
+    }
+
+    #[test]
+    fn clear_kills_everything_and_resets_the_generation() {
+        let mut s = sim(4, 4, Boundary::Dead, &[(1, 1), (2, 1), (1, 2), (2, 2)]);
+        s.step(3);
+        s.clear();
+        assert_eq!((s.population(), s.generation()), (0, 0));
+    }
+
+    #[test]
+    fn randomize_is_reproducible() {
+        let mut a = sim(32, 32, Boundary::Dead, &[]);
+        let mut b = sim(32, 32, Boundary::Dead, &[]);
+        a.randomize(0.4, 99).unwrap();
+        b.randomize(0.4, 99).unwrap();
+        assert_eq!(live(&a), live(&b));
+        b.randomize(0.4, 100).unwrap();
+        assert_ne!(live(&a), live(&b));
+        let fraction = a.population() as f64 / 1024.0;
+        assert!((0.3..0.5).contains(&fraction), "{fraction}");
+    }
+
+    #[test]
+    fn randomize_extremes_and_invalid_densities() {
+        let mut s = sim(8, 8, Boundary::Dead, &[]);
+        s.randomize(1.0, 1).unwrap();
+        assert_eq!(s.population(), 64);
+        s.randomize(0.0, 1).unwrap();
+        assert_eq!(s.population(), 0);
+        for bad in [-0.1, 1.5, f64::NAN] {
+            assert!(matches!(
+                s.randomize(bad, 1),
+                Err(SimulationError::InvalidDensity(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn resize_keeps_content_centered() {
+        // A blinker in the middle of 5×5 stays in the middle of 7×7 and of 3×3.
+        let mut s = sim(5, 5, Boundary::Wrap, &[(1, 2), (2, 2), (3, 2)]);
+        s.step(1);
+        s.resize(7, 7).unwrap();
+        assert_eq!(live(&s), vec![(3, 2), (3, 3), (3, 4)]);
+        s.resize(3, 3).unwrap();
+        assert_eq!(live(&s), vec![(1, 0), (1, 1), (1, 2)]);
+        assert_eq!((s.generation(), s.boundary()), (1, Boundary::Wrap));
+        assert!(s.resize(0, 3).is_err());
+        assert_eq!(
+            (s.width(), s.height()),
+            (3, 3),
+            "a failed resize changes nothing"
+        );
+    }
+
+    #[test]
+    fn resize_with_odd_differences() {
+        let mut s = sim(4, 1, Boundary::Dead, &[(0, 0), (3, 0)]);
+        s.resize(5, 1).unwrap(); // grows by 1: the extra column goes right
+        assert_eq!(live(&s), vec![(0, 0), (3, 0)]);
+        s.resize(4, 1).unwrap(); // shrinks by 1: the extra column comes off the left
+        assert_eq!(live(&s), vec![(2, 0)]);
+    }
+
+    fn glider() -> Pattern {
+        // .o.
+        // ..o
+        // ooo
+        Pattern::new(3, 3, vec![0, 1, 0, 0, 0, 1, 1, 1, 1]).unwrap()
+    }
+
+    #[test]
+    fn stamp_overwrites_the_whole_rectangle() {
+        let mut s = sim(5, 5, Boundary::Dead, &[]);
+        s.randomize(1.0, 0).unwrap();
+        s.stamp(&glider(), 1, 1, Transform::default()).unwrap();
+        // Inside the rectangle: exactly the glider. Outside: still all alive.
+        assert_eq!(s.get(1, 1), Ok(0));
+        assert_eq!(s.get(2, 1), Ok(1));
+        assert_eq!(s.get(0, 0), Ok(1));
+        assert_eq!(s.population(), 25 - 9 + 5);
+    }
+
+    #[test]
+    fn stamp_wraps_around_edges_even_with_dead_boundary() {
+        let mut s = sim(5, 5, Boundary::Dead, &[]);
+        s.stamp(&glider(), 4, 4, Transform::default()).unwrap();
+        // Glider cells (1,0) (2,1) (0,2) (1,2) (2,2), shifted by (4, 4) modulo 5, land at
+        // (0,4) (1,0) (4,1) (0,1) (1,1). `live` lists them row by row.
+        assert_eq!(live(&s), vec![(1, 0), (0, 1), (1, 1), (4, 1), (0, 4)]);
+    }
+
+    #[test]
+    fn stamp_rejects_bad_placements() {
+        let mut s = sim(3, 3, Boundary::Dead, &[]);
+        assert!(matches!(
+            s.stamp(
+                &Pattern::new(4, 1, vec![1; 4]).unwrap(),
+                0,
+                0,
+                Transform::default()
+            ),
+            Err(SimulationError::PatternTooLarge { .. })
+        ));
+        assert!(s.stamp(&glider(), 3, 0, Transform::default()).is_err());
+        // A 3×1 pattern turned a quarter is 1×3; on a 3×2 grid it is too tall.
+        let mut wide = sim(3, 2, Boundary::Dead, &[]);
+        let bar = Pattern::new(3, 1, vec![1; 3]).unwrap();
+        assert!(wide.stamp(&bar, 0, 0, Transform::default()).is_ok());
+        assert!(
+            wide.stamp(
+                &bar,
+                0,
+                0,
+                Transform {
+                    rotation: 1,
+                    flip: false
+                }
+            )
+            .is_err()
+        );
     }
 
     #[test]

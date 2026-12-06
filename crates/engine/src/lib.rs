@@ -6,6 +6,7 @@
 
 pub mod boundary;
 pub mod grid;
+pub mod pattern;
 pub mod rng;
 pub mod rule;
 pub mod simulation;
