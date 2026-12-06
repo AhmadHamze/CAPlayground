@@ -5,6 +5,7 @@
 //! and benchmarks.
 
 pub mod boundary;
+pub mod formats;
 pub mod grid;
 pub mod pattern;
 pub mod rng;
