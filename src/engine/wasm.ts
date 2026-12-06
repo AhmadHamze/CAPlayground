@@ -1,38 +1,12 @@
-// Instantiates the Rust engine's WebAssembly module and wraps its raw exports.
-// This is the only file that knows the export names; everything else goes through it.
+// Instantiates the Rust engine's WebAssembly module and returns the app-facing EngineModule.
 
-/** The WASM interface version this wrapper was written for. Must equal `ABI_VERSION` in
- * `crates/engine/src/lib.rs`. */
-export const EXPECTED_ABI_VERSION = 2;
+import { toRawExports } from "./raw";
+import type { EngineModule } from "./types";
+import { createEngineModule } from "./wasm-engine";
 
-/** The engine module after loading. Grows into the full engine interface in phase 1. */
-export interface EngineModule {
-  readonly abiVersion: number;
-}
-
-/** Throws unless the module's interface version matches this wrapper's. */
-export function checkAbiVersion(actual: number): void {
-  if (actual !== EXPECTED_ABI_VERSION) {
-    throw new Error(
-      `Engine WASM interface version ${actual} does not match the expected version ` +
-        `${EXPECTED_ABI_VERSION}. Rebuild it with \`pnpm build:wasm\`.`,
-    );
-  }
-}
-
-function getFunction(exports: WebAssembly.Exports, name: string): () => number {
-  const value = exports[name];
-  if (typeof value !== "function") {
-    throw new Error(`Engine WASM module has no exported function "${name}"`);
-  }
-  return value as () => number;
-}
-
-/** Wraps an already instantiated module. */
+/** Wraps an already instantiated module. Throws if exports are missing or the version differs. */
 export function wrapInstance(instance: WebAssembly.Instance): EngineModule {
-  const abiVersion = getFunction(instance.exports, "engine_abi_version")();
-  checkAbiVersion(abiVersion);
-  return { abiVersion };
+  return createEngineModule(toRawExports(instance.exports));
 }
 
 /** Instantiates the engine from the raw bytes of the `.wasm` file. */
