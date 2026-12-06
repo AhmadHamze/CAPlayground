@@ -1,0 +1,5 @@
+#N Two bars under Life
+#C The same start as highlife-six-neighbors.rle; under Life the center stays dead.
+#C test: evolve after=1 expect=2bo$2bo2$2bo$2bo!
+x = 5, y = 5, rule = B3/S23:P5,5
+$b3o2$b3o!

@@ -1,0 +1,6 @@
+#N Two bars under HighLife
+#C The center cell has exactly 6 live neighbors: HighLife (B36/S23) gives birth there, Life does not.
+#C Compare life-six-neighbors.rle. Computed by hand.
+#C test: evolve after=1 expect=2bo$2bo$2bo$2bo$2bo!
+x = 5, y = 5, rule = B36/S23:P5,5
+$b3o2$b3o!

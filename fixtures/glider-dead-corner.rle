@@ -1,0 +1,8 @@
+#N Glider into a dead corner
+#C On an 8x8 grid with dead edges, the glider reaches the bottom-right corner after about
+#C 20 generations and settles into a block there by generation 40.
+#C Computed with an independent throwaway script; the block is a still life from then on.
+#C test: evolve after=40 expect=6$6b2o$6b2o!
+#C test: population after=1000 count=4
+x = 3, y = 3, rule = B3/S23:P8,8
+bob$2bo$3o!

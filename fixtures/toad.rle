@@ -1,0 +1,4 @@
+#N Toad
+#C test: oscillator period=2
+x = 4, y = 2, rule = B3/S23
+b3o$3o!

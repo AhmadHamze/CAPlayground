@@ -51,10 +51,10 @@ The codebase has these layers. Dependencies point **downward only**.
 
 ```
 crates/
-  engine/      Rust crate: the simulation. No I/O, no browser APIs. Compiled to WASM for the site and run natively for tests and benchmarks.
+  engine/      Rust crate: the simulation, plus pattern text formats (RLE, later CSV) in its `formats` module. No I/O, no browser APIs. Compiled to WASM for the site and run natively for tests and benchmarks.
 src/
   engine/      TypeScript: the Engine interface, its serializable state type, and the WASM-backed implementation (loads the module, wraps its exports). Nothing else in src/ touches the WASM module.
-  formats/     Pure TypeScript parsers/serializers (RLE, CSV, URL encoding). May depend on engine types.
+  formats/     TypeScript format code that needs browser APIs, e.g. URL encoding with CompressionStream. Pattern text formats (RLE, CSV) live in Rust. May depend on engine types.
   render/      Draws engine state to a canvas (2D now, Three.js later). Knows nothing about React.
   ui/          React components, pages, routing, stores. Talks to the engine through a controller, never touches cells in render loops.
   patterns/    Built-in pattern library (RLE text + metadata).
@@ -63,7 +63,7 @@ fixtures/      Language-neutral test fixtures (RLE patterns plus expected outcom
 
 Layer rules are enforced by tooling, not just by convention: `src/engine/` and `src/formats/` are type-checked with their own `tsconfig` that excludes the DOM type library, and Biome's restricted-imports rule stops them from importing React or `src/ui/`.
 
-Whether the RLE/CSV parsers stay in TypeScript or move into Rust is an open question; decide it in the phase 1 plan and record the decision.
+Pattern text formats (RLE, CSV) are parsed and written in Rust (`crates/engine/src/formats/`), so native tests, WASM tests and the UI share one parser; see `docs/DECISIONS.md`. Inside the crate, the simulation modules never depend on `formats`.
 
 ### Engine design constraints
 
@@ -77,17 +77,18 @@ These exist so that later phases (multi-state, hex cells, custom rules, Web Work
    - **Boundary condition** — what lies beyond the edge: `dead` (fixed 0) and `wrap` (torus) in phase 1; `reflect` and possibly `alive`/fixed later. Boundary logic lives in **one** place. The preferred technique is a **halo (ghost-cell) border**: allocate the buffer with a margin, fill the margin from the boundary rule before each step, and keep the inner loop branch-free.
    - **Rule** — maps (current state, neighborhood) → next state. Rules are parsed from strings by a rule parser registry, so new rule families plug in without touching the stepper.
 4. **Rules compile to lookup tables where possible.** An outer-totalistic rule becomes a table indexed by (state, live-neighbor count). Later, a fully general 2-state Moore rule becomes a 512-entry table indexed by the 9-bit neighborhood. The stepper's hot loop does table lookups, not string or branch logic. The engine also accepts a **raw lookup table** directly, so tables built outside the engine (e.g. phase 6's user-written code rules) need no special path.
-5. **The engine owns edits.** Toggling a cell, setting a cell, randomizing, clearing and **stamping a pattern at (x, y)** (with optional rotation/flip) are engine operations, so the UI, the importer, and the future pattern sidebar all share one code path.
+5. **The engine owns edits.** Toggling a cell, setting a cell, randomizing, clearing and **stamping a pattern at (x, y)** (with optional rotation/flip) are engine operations, so the UI, the importer, and the future pattern sidebar all share one code path. A stamp overwrites the whole rectangle it covers (dead cells included) and always wraps around the grid edges, whatever the boundary condition.
 6. **Simulation state is serializable.** Grid size, topology, boundary, rule string, generation count and cells can be fully captured and restored. This underpins import/export, URL sharing, and moving the engine into a Worker.
 7. **One engine interface.** A TypeScript interface in `src/engine/` (create/resize, `step(n)`, edit operations, read cells, serialize). The WASM-backed implementation is the first; a Worker-backed proxy will implement the same interface later. The UI depends only on the interface.
 8. **A naive TypeScript reference stepper exists for tests only.** It is deliberately simple and obviously correct, never optimized, and never shipped to users. Tests compare it with the Rust engine on random grids (differential testing), and benchmarks use it as the TS baseline.
 
 ### The WASM boundary
 
-- Use plain `extern "C"` exports (`#[no_mangle] pub extern "C" fn …`) taking and returning numbers and pointers. Strings (rule text, error messages) cross as UTF-8 bytes in WASM memory, encoded and decoded by the TS wrapper.
+- Use plain `extern "C"` exports (`#[unsafe(no_mangle)] pub extern "C" fn …`) taking and returning numbers and pointers. Strings (rule text, error messages) cross as UTF-8 bytes in WASM memory, encoded and decoded by the TS wrapper.
 - **No per-step copying.** JS calls `step(n)` once per frame and reads cells through a `Uint8Array` view over WASM memory at the pointer the engine reports.
 - WASM memory can grow (e.g. on resize), and growing it invalidates existing `Uint8Array` views over it. The wrapper must re-create views after any call that can allocate. Never cache a view across such calls.
 - All `unsafe` code lives in the boundary module of the crate; the simulation modules are safe Rust.
+- The release build uses `panic = "abort"`, so a Rust panic kills the whole WASM instance. Exports validate every input and report errors as return codes; engine code returns `Result` for anything a user can get wrong and never panics on user input.
 
 ### Rendering notes
 
@@ -133,5 +134,5 @@ These are set up in phase 0. Keep this list accurate if scripts change.
 - `pnpm typecheck` — `tsc` over the three environment tsconfigs (core, app, node)
 - `pnpm lint` — Biome check, `cargo clippy`, `cargo fmt --check`; `pnpm format` to fix formatting
 - `pnpm check` — typecheck + lint + test; run before every commit
-- `pnpm bench` — engine benchmarks (native Rust, WASM in Node, TS reference); added in phase 1
+- `pnpm bench` — engine benchmarks: native Rust, then WASM vs. the TS reference stepper in Node
 - Deployment is automatic: pushing to `main` triggers a Cloudflare Workers Build.

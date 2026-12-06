@@ -8,5 +8,5 @@
     "types": ["vite/client"]
   },
   "include": ["src/engine", "src/formats"],
-  "exclude": ["src/**/*.test.ts"]
+  "exclude": ["src/**/testing/**", "src/**/*.test.ts", "src/**/*.bench.ts"]
 }

@@ -10,5 +10,12 @@
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "scripts", "src/**/*.test.ts"]
+  "include": [
+    "vite.config.ts",
+    "vitest.config.ts",
+    "scripts",
+    "src/**/*.test.ts",
+    "src/**/*.bench.ts",
+    "src/**/testing/*.ts"
+  ]
 }

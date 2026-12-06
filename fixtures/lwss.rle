@@ -1,0 +1,5 @@
+#N Lightweight spaceship (LWSS)
+#C Flies left at c/2.
+#C test: spaceship period=4 dx=-2 dy=0
+x = 5, y = 4, rule = B3/S23
+bo2bo$o4b$o3bo$4o!

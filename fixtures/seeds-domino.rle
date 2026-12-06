@@ -1,0 +1,7 @@
+#N Domino under Seeds
+#C Seeds (B2/S): every live cell dies, dead cells with exactly 2 live neighbors are born.
+#C Computed by hand.
+#C test: evolve after=1 expect=b2o2$b2o!
+#C test: evolve after=2 expect=$o2bo!
+x = 4, y = 3, rule = B2/S:P4,3
+$b2o!
