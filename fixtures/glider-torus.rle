@@ -1,0 +1,7 @@
+#N Glider on an 8x8 torus
+#C Moving (1, 1) every 4 generations, it is back where it started after 8 x 4 = 32 generations,
+#C and wrap-around never changes its population.
+#C test: oscillator period=32
+#C test: population after=1000 count=5
+x = 3, y = 3, rule = B3/S23:T8,8
+bob$2bo$3o!

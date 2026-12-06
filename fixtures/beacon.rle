@@ -1,0 +1,4 @@
+#N Beacon
+#C test: oscillator period=2
+x = 4, y = 4, rule = B3/S23
+2o$2o$2b2o$2b2o!

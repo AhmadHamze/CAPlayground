@@ -1,0 +1,5 @@
+#N Glider
+#C Flies down and to the right (y grows downwards) at c/4.
+#C test: spaceship period=4 dx=1 dy=1
+x = 3, y = 3, rule = B3/S23
+bob$2bo$3o!
