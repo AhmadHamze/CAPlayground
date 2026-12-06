@@ -4,6 +4,7 @@
 //! as a WebAssembly module for the website, and as a normal Rust library for native tests
 //! and benchmarks.
 
+pub mod boundary;
 pub mod grid;
 pub mod rng;
 pub mod topology;
