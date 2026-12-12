@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Cellular Automata Playground</title>
+  <!-- A glider, the site's accent blue behind it (readable on light and dark tab bars). -->
+  <rect width="32" height="32" rx="6" fill="#2554c7"/>
+  <g fill="#fff">
+    <rect x="12.5" y="4.5" width="7" height="7" rx="1"/>
+    <rect x="20.5" y="12.5" width="7" height="7" rx="1"/>
+    <rect x="4.5" y="20.5" width="7" height="7" rx="1"/>
+    <rect x="12.5" y="20.5" width="7" height="7" rx="1"/>
+    <rect x="20.5" y="20.5" width="7" height="7" rx="1"/>
+  </g>
+</svg>

@@ -4,7 +4,7 @@
 import { EngineError } from "./types";
 
 /** Must equal `ABI_VERSION` in crates/engine/src/lib.rs. */
-export const EXPECTED_ABI_VERSION = 2;
+export const EXPECTED_ABI_VERSION = 3;
 
 type Ptr = number;
 type Handle = number;
@@ -59,6 +59,10 @@ export interface RawExports {
     rotation: number,
     flip: number,
   ): Status;
+  rule_parse(topology: number, ptr: Ptr, len: number): Handle;
+  rule_destroy(handle: Handle): void;
+  rule_name_ptr(handle: Handle): Ptr;
+  rule_name_len(handle: Handle): number;
   rle_parse(ptr: Ptr, len: number): Handle;
   rle_destroy(handle: Handle): void;
   rle_width(handle: Handle): number;
@@ -107,6 +111,10 @@ const FUNCTION_NAMES = [
   "engine_resize",
   "engine_set_cells",
   "engine_stamp",
+  "rule_parse",
+  "rule_destroy",
+  "rule_name_ptr",
+  "rule_name_len",
   "rle_parse",
   "rle_destroy",
   "rle_width",
