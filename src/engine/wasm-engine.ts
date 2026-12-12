@@ -10,6 +10,7 @@ import {
   type EngineModule,
   type ParsedRle,
   type Pattern,
+  type RuleCheck,
   type RuleResult,
   type SimulationState,
   type TopologyId,
@@ -280,6 +281,20 @@ function parseRle(raw: RawExports, text: string): ParsedRle {
   }
 }
 
+function checkRule(raw: RawExports, text: string, topology: TopologyId): RuleCheck {
+  const code = topologyCode(topology);
+  const handle = withString(raw, text, (ptr, len) => raw.rule_parse(code, ptr, len));
+  if (handle === 0) return { ok: false, error: lastError(raw) };
+  try {
+    return {
+      ok: true,
+      rule: readString(raw, raw.rule_name_ptr(handle), raw.rule_name_len(handle)),
+    };
+  } finally {
+    raw.rule_destroy(handle);
+  }
+}
+
 /** Wraps validated raw exports as the app-facing EngineModule. */
 export function createEngineModule(raw: RawExports): EngineModule {
   return {
@@ -287,5 +302,6 @@ export function createEngineModule(raw: RawExports): EngineModule {
     createEngine: (config) => createEngine(raw, config),
     restoreEngine: (state) => restoreEngine(raw, state),
     parseRle: (text) => parseRle(raw, text),
+    checkRule: (text, topology = "square-moore") => checkRule(raw, text, topology),
   };
 }

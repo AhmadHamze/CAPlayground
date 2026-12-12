@@ -14,7 +14,8 @@
 //! Rust can't check pointers that arrive from JavaScript, so every export taking one is an
 //! `unsafe fn`, and the caller (the TypeScript wrapper, `src/engine/wasm.ts`) promises:
 //! - an engine handle is null or came from `engine_create` and hasn't been passed to
-//!   `engine_destroy`; an RLE handle likewise for `rle_parse` / `rle_destroy`;
+//!   `engine_destroy`; RLE and rule handles likewise for `rle_parse` / `rle_destroy` and
+//!   `rule_parse` / `rule_destroy`;
 //! - a `(ptr, len)` byte range has `len == 0` or was allocated by `engine_alloc(len)` and is
 //!   not freed during the call.
 //!
@@ -25,6 +26,7 @@ use std::cell::RefCell;
 use crate::boundary::Boundary;
 use crate::formats::rle::{self, Rle};
 use crate::pattern::{Pattern, Transform};
+use crate::rule::{CompiledRule, parse_rule};
 use crate::simulation::Simulation;
 use crate::topology::Topology;
 
@@ -549,6 +551,67 @@ pub unsafe extern "C" fn engine_stamp(
 
 // ----- RLE. -----
 
+// ----- Rules on their own, for checking a rule without applying it. -----
+
+/// Parses a rule for the given topology. Returns a handle, or null on error (see
+/// [`engine_last_error_ptr`]). Free with [`rule_destroy`].
+///
+/// # Safety
+/// `(ptr, len)` must satisfy the module's safety contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rule_parse(
+    topology: u32,
+    ptr: *const u8,
+    len: usize,
+) -> *mut CompiledRule {
+    let Some(topology) = topology_from_code(topology) else {
+        fail(format!("unknown topology code {topology}"));
+        return std::ptr::null_mut();
+    };
+    // SAFETY: forwarded from this function's contract.
+    let result = unsafe { text(ptr, len) }
+        .and_then(|text| parse_rule(text, topology).map_err(|e| e.to_string()));
+    match result {
+        Ok(rule) => Box::into_raw(Box::new(rule)),
+        Err(message) => {
+            fail(message);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// # Safety
+/// `handle` must be null or a live handle from [`rule_parse`], and not be used again afterwards.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rule_destroy(handle: *mut CompiledRule) {
+    if !handle.is_null() {
+        // SAFETY: the caller guarantees a live handle from `rule_parse`, destroyed once.
+        drop(unsafe { Box::from_raw(handle) });
+    }
+}
+
+/// Pointer to the UTF-8 bytes of the rule's canonical name, e.g. `B36/S23`.
+///
+/// # Safety
+/// `handle` must be null or a live handle from [`rule_parse`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rule_name_ptr(handle: *const CompiledRule) -> *const u8 {
+    // SAFETY: `as_ref` returns None for null; otherwise the caller guarantees a live rule.
+    unsafe { handle.as_ref() }.map_or(std::ptr::null(), |r| r.name().as_ptr())
+}
+
+/// Length in bytes of the rule's canonical name.
+///
+/// # Safety
+/// `handle` must be null or a live handle from [`rule_parse`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rule_name_len(handle: *const CompiledRule) -> usize {
+    // SAFETY: `as_ref` returns None for null; otherwise the caller guarantees a live rule.
+    unsafe { handle.as_ref() }.map_or(0, |r| r.name().len())
+}
+
+// ----- RLE. -----
+
 /// Parses RLE text. Returns a handle, or null on error. Free with [`rle_destroy`].
 ///
 /// # Safety
@@ -799,6 +862,31 @@ mod tests {
             assert_eq!(engine_step(std::ptr::null_mut(), 1), ERROR);
             assert_eq!(engine_width(std::ptr::null()), 0);
             engine_destroy(std::ptr::null_mut());
+        }
+    }
+
+    #[test]
+    fn rule_parse_gives_the_canonical_name_or_an_error() {
+        let (ptr, len) = alloc_str(" b36/s23 ");
+        // SAFETY: (whole block) `(ptr, len)` and the rule handle are live until freed below.
+        unsafe {
+            let handle = rule_parse(0, ptr, len);
+            assert!(!handle.is_null());
+            let name = std::slice::from_raw_parts(rule_name_ptr(handle), rule_name_len(handle));
+            assert_eq!(name, b"B36/S23");
+            rule_destroy(handle);
+            engine_dealloc(ptr, len);
+        }
+        let (ptr, len) = alloc_str("B3/S2x");
+        // SAFETY: (whole block) as above; a failed parse returns null, which needs no destroy.
+        unsafe {
+            assert!(rule_parse(0, ptr, len).is_null());
+            assert!(last_error().contains("unexpected 'x'"));
+            assert!(rule_parse(7, ptr, len).is_null());
+            assert!(last_error().contains("topology"), "{}", last_error());
+            assert_eq!(rule_name_len(std::ptr::null()), 0);
+            rule_destroy(std::ptr::null_mut());
+            engine_dealloc(ptr, len);
         }
     }
 

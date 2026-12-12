@@ -208,6 +208,20 @@ describe("serialization", () => {
   });
 });
 
+describe("checking rules", () => {
+  it("gives the canonical form without changing any engine", () => {
+    expect(module.checkRule(" 23/3 ")).toEqual({ ok: true, rule: "B3/S23" });
+    expect(module.checkRule("b36/s23")).toEqual({ ok: true, rule: "B36/S23" });
+  });
+
+  it("explains invalid rules", () => {
+    const result = module.checkRule("B3/S2x");
+    expect(result.ok).toBe(false);
+    expect(result.ok ? "" : result.error).toContain("unexpected 'x' at position 6");
+    expect(module.checkRule("")).toMatchObject({ ok: false });
+  });
+});
+
 describe("RLE", () => {
   it("parses patterns, rules, bounded grids and comments", () => {
     const rle = module.parseRle(

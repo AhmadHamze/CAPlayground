@@ -52,6 +52,9 @@ export interface CellView {
 
 export type RuleResult = { ok: true } | { ok: false; error: string };
 
+/** The outcome of checking a rule: its canonical form (e.g. "B3/S23"), or why it is invalid. */
+export type RuleCheck = { ok: true; rule: string } | { ok: false; error: string };
+
 export interface Engine {
   readonly width: number;
   readonly height: number;
@@ -106,6 +109,8 @@ export interface EngineModule {
   createEngine(config: EngineConfig): Engine;
   restoreEngine(state: SimulationState): Engine;
   parseRle(text: string): ParsedRle;
+  /** Validates a rule without applying it anywhere, e.g. while the user is still typing. */
+  checkRule(text: string, topology?: TopologyId): RuleCheck;
 }
 
 /** An error reported by the engine, such as an invalid rule or a pattern that doesn't fit. */
