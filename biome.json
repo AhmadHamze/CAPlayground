@@ -6,7 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!!**/dist", "!!**/target", "!!src/engine/generated", "!**/*.md"]
+    "includes": [
+      "**",
+      "!!**/dist",
+      "!!**/target",
+      "!!src/engine/generated",
+      "!**/*.md"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -35,7 +41,10 @@
   },
   "overrides": [
     {
-      "includes": ["src/engine/**", "src/formats/**"],
+      "includes": [
+        "src/engine/**",
+        "src/formats/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -51,8 +60,45 @@
                 },
                 "patterns": [
                   {
-                    "group": ["**/ui", "**/ui/**", "**/render", "**/render/**"],
+                    "group": [
+                      "**/ui",
+                      "**/ui/**",
+                      "**/render",
+                      "**/render/**"
+                    ],
                     "message": "src/engine and src/formats must not import from src/ui or src/render (dependencies point downward only)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/render/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "src/render must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-dom": "src/render must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-dom/client": "src/render must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-router": "src/render must not depend on React (see CLAUDE.md, layer rules).",
+                  "react-router/dom": "src/render must not depend on React (see CLAUDE.md, layer rules)."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "**/ui",
+                      "**/ui/**"
+                    ],
+                    "message": "src/render must not import from src/ui (dependencies point downward only)."
                   }
                 ]
               }
