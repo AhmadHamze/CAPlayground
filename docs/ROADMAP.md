@@ -65,20 +65,20 @@ Suggested prompt to start a phase in Claude Code:
 
 **Goal:** the core user experience from the original spec.
 
-- [ ] Canvas renderer (ImageData + scaled `drawImage`), plus grid lines when zoomed in. Uses theme colors for alive/dead cells.
-- [ ] Engine controller connecting engine ↔ renderer ↔ UI store, with a rAF loop and a steps-per-second accumulator. The renderer reads cells straight from the WASM memory view (no copying).
-- [ ] Controls:
-  - [ ] Start/stop and single step
-  - [ ] Speed dropdown (e.g. 1, 5, 10, 30, 60 steps/s, Max)
-  - [ ] Dimensions dropdown (e.g. 32², 64², 128², 256², 512², plus custom W×H). Resizing keeps the existing pattern centered.
-  - [ ] Boundary condition dropdown (dead / wrap)
-  - [ ] Rule input: a text field with a presets dropdown (Life, HighLife, Seeds, Day & Night `B3678/S34678`, Maze `B3/S12345`, Replicator `B1357/S1357`) and inline validation errors
-  - [ ] Randomize (with density slider) and Clear
-  - [ ] Live readout: generation and population
-- [ ] Mouse: click to toggle a cell; click-and-drag to paint (the drag sets cells to the state of the first cell's opposite, so you can paint or erase). Editing only while paused.
-- [ ] Touch: tap toggles a cell. Layout stacks the controls under the grid on narrow screens.
-- [ ] Keyboard shortcuts: Space (play/pause), N/→ (step), R (randomize), C (clear). List them in a small help popover.
-- [ ] Settings persist in `localStorage` (wrapped in try/catch).
+- [x] Canvas renderer (ImageData + scaled `drawImage`), plus grid lines when zoomed in. Uses theme colors for alive/dead cells.
+- [x] Engine controller connecting engine ↔ renderer ↔ UI store, with a rAF loop and a steps-per-second accumulator. The renderer reads cells straight from the WASM memory view (no copying).
+- [x] Controls:
+  - [x] Start/stop and single step
+  - [x] Speed dropdown (e.g. 1, 5, 10, 30, 60 steps/s, Max)
+  - [x] Dimensions dropdown (e.g. 32², 64², 128², 256², 512², plus custom W×H). Resizing keeps the existing pattern centered.
+  - [x] Boundary condition dropdown (dead / wrap)
+  - [x] Rule input: a text field with a presets dropdown (Life, HighLife, Seeds, Day & Night `B3678/S34678`, Maze `B3/S12345`, Replicator `B1357/S1357`) and inline validation errors
+  - [x] Randomize (with density slider) and Clear
+  - [x] Live readout: generation and population
+- [x] Mouse: click to toggle a cell; click-and-drag to paint (the drag sets cells to the state of the first cell's opposite, so you can paint or erase). Editing only while paused.
+- [ ] Touch: tap toggles a cell. Layout stacks the controls under the grid on narrow screens. (Implemented with Pointer Events and checked in a narrow Chrome frame; still needs a check on a real phone.)
+- [x] Keyboard shortcuts: Space (play/pause), N/→ (step), R (randomize), C (clear). List them in a small help popover.
+- [x] Settings persist in `localStorage` (wrapped in try/catch).
 
 **Done when:** everything in the original spec items 1–6 works on desktop Chrome/Firefox/Safari; a 256² grid runs smoothly at 60 steps/s; the page loads and toggling works on a phone.
 
@@ -126,6 +126,8 @@ Suggested prompt to start a phase in Claude Code:
 **Goal:** bigger grids, smooth UI, and measurements to justify later work.
 
 - [ ] Profile at 1024² and 2048². Record results in DEVLOG.md.
+- [ ] Drawing large grids: at 2048×1024 on Max speed, 5% of frames take 33 ms (stepping plus filling 2 million pixels on the main thread). The Worker move and/or a cheaper fill should fix it; measure before and after.
+- [ ] Scaled-down grids (more cells than pixels) are drawn with image smoothing, which averages cells into grey. Revisit once zoom and pan exist.
 - [ ] Find out why the WASM build runs ~10–15% faster than native Rust in the phase 1 baseline (see DEVLOG) before optimizing; the answer may point at the real bottleneck.
 - [ ] Population is counted on demand (a full scan). If profiling shows it matters, keep a running count in the stepper and edits instead.
 - [ ] Shrink the `.wasm` (107 KiB, 41 KiB gzipped after phase 1, mostly string formatting for error messages): try `opt-level = "s"` outside the hot loop, `wasm-opt`, or leaner error formatting. Measure load time before and after.

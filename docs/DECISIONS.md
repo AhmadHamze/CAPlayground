@@ -105,3 +105,16 @@ One short entry per significant decision: date, decision, alternatives considere
 **Decision:** shared test fixtures are ordinary RLE files with expectations in `#C test:` comment lines (`still`, `oscillator`, `spaceship`, `population`, `evolve`); bounded grids use Golly's `:T`/`:P` rule suffixes. Documented in `fixtures/README.md`.
 **Alternatives:** JSON or TOML manifests next to the patterns.
 **Why:** the Rust crate has no dependencies, so it couldn't parse JSON/TOML without writing a parser; it already parses RLE. The files stay valid RLE that Golly can open, and the expectations are readable without knowing Rust.
+
+### 2026-12-12 — Playground architecture and behavior (phase 2)
+
+**Decision:**
+- The playground controller (`src/ui/playground/controller.ts`) is plain TypeScript in the UI layer: it owns the engine, the `requestAnimationFrame` loop and the edits, and publishes to two stores: saved **settings** and unsaved **live state** (running, generation, population, measured steps/s). React components only read stores and call controller methods.
+- Live counters are published at most every 100 ms while running, so React doesn't re-render every frame and population isn't counted every frame.
+- The rule field validates while typing through a new `EngineModule.checkRule` (ABI v3) and applies on Enter, blur or preset choice, so half-typed rules (e.g. `B36/S2` on the way to `B36/S23`) never run.
+- First visit: 128² torus, Life, a random 30% soup, paused. Only settings are saved; grid contents are not (sharing comes in phase 3).
+- Grid sides are capped at 2048 until zoom and pan exist (phase 5).
+- Pointer Events for mouse and touch alike; the canvas has `touch-action: none`, so on a phone dragging on the grid draws instead of scrolling.
+- The shortcut help uses the browser's native `popover` attribute.
+**Alternatives:** the controller subscribing to the settings store instead of being called; applying rules as you type; a popover or dialog library.
+**Why:** explicit method calls are easier to follow and test than reactions to store changes; the rest avoids surprises and dependencies.

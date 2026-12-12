@@ -62,3 +62,29 @@ Notable findings, newest at the bottom: benchmarks with numbers, bugs that taugh
 **Process note.** Twice a new test failed and the engine was right: the expectations I had worked out by hand were wrong (a period-2 blinker after 4 generations is horizontal, not vertical; a rotated glider's wrapped cells). Independent oracles (fixtures checked by three implementations, the differential test) are what make that easy to tell apart.
 
 **Tooling note.** Vitest 5 redesigned benchmarking: `bench` is no longer a top-level import but a fixture of the test context (`test("…", async ({ bench }) => bench.compare(bench("a", fn), bench("b", fn)))`), and results print with `--reporter=verbose`.
+
+---
+
+## 2026-12-12 — Phase 2: the playground in the browser
+
+**Measured in Chrome** (same laptop as the phase 1 baseline, 1920×937 window, DPR 1, `pnpm dev`; frame times from a `requestAnimationFrame` probe, "actual speed" from the playground's own readout):
+
+| Grid | Speed setting | Actual steps/s | Median frame | 95th percentile frame |
+|---|---|---|---|---|
+| 256² | 60 steps/s | 60 | 16.7 ms | 16.8 ms |
+| 256² | Max | ~1,070 | 16.7 ms | 16.7 ms |
+| 512² | Max | ~265 | 16.7 ms | 16.8 ms |
+| 2048×1024 | Max | ~46 | 16.7 ms | 33.4 ms |
+
+- **The phase 2 target (256² at 60 steps/s) is met with room to spare**: one step per frame and no dropped frames.
+- "Max" deliberately spends only ~10 ms per frame stepping and leaves the rest for drawing and input, so it reaches roughly half of the raw engine speed (Node benchmark: ~2,400 gens/s at 256²). That's the price of a smooth 60 fps; a Web Worker (phase 5) removes the trade-off.
+- At 2048×1024, filling two million pixels each frame plus stepping occasionally misses a frame. First thing to measure in phase 5.
+
+**How a frame is drawn:** the engine's cell bytes are read in place through the WASM memory view; each cell becomes one 32-bit write into an `ImageData` (via a 256-entry palette), which goes onto a small offscreen canvas and is scaled up with `drawImage` and smoothing off. No per-cell canvas calls, and no copying of the cell buffer.
+
+**Things learned:**
+- **Byte order without detecting it.** Writing pixels as 32-bit integers depends on the machine's byte order (RGBA in memory is `0xAABBGGRR` on little-endian machines). Instead of checking, the palette is built by writing R, G, B, A *bytes* through a `Uint8Array` view of the palette's memory, and then copied as 32-bit values: correct on any machine.
+- **Whole-pixel cells.** A 128-cell grid in 700 px would give 5.47 px cells, drawn as a mix of 5 and 6 px columns: visible stripes. Rounding cell size down to whole device pixels (and centering the slightly smaller grid) removes them.
+- **A canvas sized from its container must not size its container.** The canvas is absolutely positioned inside the stage, so measuring the stage (via `ResizeObserver`) and then resizing the canvas can't feed back into another resize.
+- **Space on a focused button.** After clicking Play with the mouse, focus stays on the button, and Space would both trigger the shortcut and "click" the button. The click happens on key *release*, so the shortcut handler also cancels the `keyup` of Space on buttons.
+- **Floating-point time.** Sixty frames of 1000/60 ms add up to 999.9999… ms, so "after one second at 10 steps/s" gave 9 steps in a test. The tests now run one extra frame; the accumulator itself carries fractions forward, so nothing is lost in the app.
