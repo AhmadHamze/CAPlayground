@@ -1,9 +1,18 @@
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useMatches } from "react-router";
 import styles from "./Layout.module.css";
 
+/** Per-route options, set as the route's `handle` in router.tsx. */
+export interface RouteHandle {
+  /** Use the whole window below the header instead of a centered text column. */
+  fullScreen?: boolean;
+}
+
 export function Layout() {
+  const fullScreen = useMatches().some(
+    (match) => (match.handle as RouteHandle | undefined)?.fullScreen === true,
+  );
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${fullScreen ? styles.shellFull : ""}`}>
       <header className={styles.header}>
         <NavLink to="/" className={styles.brand}>
           CA Playground
@@ -13,7 +22,7 @@ export function Layout() {
           <NavLink to="/about">About</NavLink>
         </nav>
       </header>
-      <main className={styles.main}>
+      <main className={`${styles.main} ${fullScreen ? styles.mainFull : ""}`}>
         <Outlet />
       </main>
     </div>

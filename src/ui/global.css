@@ -3,6 +3,15 @@
   --fg: #1a1a1a;
   --border: #ddd;
   --link: #2554c7;
+  --muted: #666;
+  --error: #b3261e;
+  --accent: #2554c7;
+  --accent-fg: #fff;
+  --control-bg: #fff;
+  --stage-bg: #e9e9e9;
+  --cell-dead: #ffffff;
+  --cell-alive: #1a1a1a;
+  --grid-line: rgba(0, 0, 0, 0.12);
   color-scheme: light dark;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.5;
@@ -14,6 +23,15 @@
     --fg: #e8e8e8;
     --border: #333;
     --link: #8ab4ff;
+    --muted: #9a9a9a;
+    --error: #ff8a80;
+    --accent: #8ab4ff;
+    --accent-fg: #111;
+    --control-bg: #222;
+    --stage-bg: #0c0c0c;
+    --cell-dead: #1c1c1c;
+    --cell-alive: #e8e8e8;
+    --grid-line: rgba(255, 255, 255, 0.1);
   }
 }
 

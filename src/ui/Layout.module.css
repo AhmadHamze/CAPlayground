@@ -36,3 +36,22 @@
   margin: 0 auto;
   box-sizing: border-box;
 }
+
+/* Full-screen pages (the playground) fill the window exactly, so the grid can use all of it. */
+.shellFull {
+  height: 100dvh;
+}
+
+.mainFull {
+  display: flex;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+}
+
+/* On narrow screens they scroll normally instead, with the controls below the grid. */
+@media (max-width: 48rem) {
+  .shellFull {
+    height: auto;
+  }
+}
