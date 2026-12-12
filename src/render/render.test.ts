@@ -17,6 +17,16 @@ describe("computeLayout", () => {
     expect(layout).toMatchObject({ cellSize: 9, pixelWidth: 576, cssWidth: 288 });
   });
 
+  it("fills the space with fractional cells when whole pixels would waste over 20% of it", () => {
+    // 940 px for 512 cells is 1.84 px per cell. Rounding down to 1 px would leave the grid at
+    // 512 px, barely half the room; so use the exact size instead.
+    const layout = computeLayout(512, 512, 1600, 940, 1);
+    expect(layout.cellSize).toBeCloseTo(940 / 512);
+    expect([layout.pixelWidth, layout.pixelHeight]).toEqual([940, 940]);
+    // 940 / 256 = 3.67 px; rounding down to 3 loses 18%, which is acceptable.
+    expect(computeLayout(256, 256, 1600, 940, 1).cellSize).toBe(3);
+  });
+
   it("scales down with fractional cells when the grid has more cells than pixels", () => {
     const layout = computeLayout(2048, 1024, 512, 512, 1);
     expect(layout.cellSize).toBe(0.25);

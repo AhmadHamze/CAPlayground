@@ -7,9 +7,9 @@ export interface GridLayout {
   /** Grid size in cells. */
   width: number;
   height: number;
-  /** Side of one cell in device pixels: a whole number when cells are at least one pixel
-   * wide (so every cell is exactly as wide as every other), a fraction when the grid has more
-   * cells than there are pixels and is drawn scaled down. */
+  /** Side of one cell in device pixels: usually a whole number (so every cell is exactly as
+   * wide as every other); a fraction for small cells where rounding down would waste much of
+   * the space, and when the grid has more cells than pixels and is drawn scaled down. */
   cellSize: number;
   /** Canvas size in device pixels (the canvas's `width` / `height` attributes). */
   pixelWidth: number;
@@ -18,6 +18,10 @@ export interface GridLayout {
   cssWidth: number;
   cssHeight: number;
 }
+
+/** Whole-pixel cells are used only if they fill at least this fraction of the space that
+ * exact (fractional) cells would. */
+export const MIN_WHOLE_PIXEL_FILL = 0.8;
 
 /** Fits a grid into an available area of `availableWidth × availableHeight` CSS pixels. */
 export function computeLayout(
@@ -32,10 +36,17 @@ export function computeLayout(
     (Math.max(availableWidth, 0) * ratio) / width,
     (Math.max(availableHeight, 0) * ratio) / height,
   );
-  // Rounding down to whole pixels avoids cells of uneven width (a 3.4 px cell would be drawn
-  // 3 px wide in some columns and 4 px in others, which shows as stripes). Below one pixel per
-  // cell there is no such choice, so keep the exact fit; never let the canvas vanish entirely.
-  const cellSize = fit >= 1 ? Math.floor(fit) : Math.max(fit, 1 / Math.max(width, height));
+  // Rounding down to whole pixels avoids cells of uneven width (a 7.4 px cell would be drawn
+  // 7 px wide in some columns and 8 px in others, which shows as stripes, especially along
+  // grid lines). But rounding 1.84 px down to 1 px would leave the grid at half the size it
+  // could be, so whole pixels are used only when they keep most of the room. That gives up
+  // whole pixels only for cells under 4 px (where 1-pixel differences are least visible, and
+  // grid lines are never drawn). Never let the canvas vanish entirely.
+  const whole = Math.floor(fit);
+  const cellSize =
+    whole >= 1 && whole / fit >= MIN_WHOLE_PIXEL_FILL
+      ? whole
+      : Math.max(fit, 1 / Math.max(width, height));
   const pixelWidth = Math.max(1, Math.round(cellSize * width));
   const pixelHeight = Math.max(1, Math.round(cellSize * height));
   return {
