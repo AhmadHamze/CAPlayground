@@ -37,8 +37,14 @@ function memoryStorage(broken = false): Storage {
     },
     clear: () => items.clear(),
     key: (i) => [...items.keys()][i] ?? null,
-    getItem: (key) => (guard(), items.get(key) ?? null),
-    setItem: (key, value) => (guard(), void items.set(key, value)),
+    getItem: (key) => {
+      guard();
+      return items.get(key) ?? null;
+    },
+    setItem: (key, value) => {
+      guard();
+      items.set(key, value);
+    },
     removeItem: (key) => void items.delete(key),
   };
 }
