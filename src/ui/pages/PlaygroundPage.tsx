@@ -22,8 +22,20 @@ function readColors(element: Element): RendererColors {
     dead: read("--cell-dead", "#ffffff"),
     alive: read("--cell-alive", "#000000"),
     gridLine: read("--grid-line", "rgba(128, 128, 128, 0.3)"),
+    border: read("--border", "rgba(128, 128, 128, 0.5)"),
   };
 }
+
+/** Converts a wheel event's scroll amount to pixels, whatever unit the browser reports it in. */
+function wheelPixels(event: WheelEvent): number {
+  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * 16;
+  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return event.deltaY * window.innerHeight;
+  return event.deltaY;
+}
+
+/** How much one pixel of wheel scrolling zooms: a typical mouse notch (100 px) is about 1.2×,
+ * and trackpads, which send many small amounts, zoom smoothly. */
+const WHEEL_ZOOM_RATE = 0.002;
 
 export function PlaygroundPage() {
   // Created once per visit to the page. Settings start from what was saved last time.
@@ -34,6 +46,9 @@ export function PlaygroundPage() {
   const [status, setStatus] = useState<Status>({ state: "loading" });
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** The last pointer position of a drag that pans the view (instead of drawing). */
+  const panRef = useRef<{ x: number; y: number } | undefined>(undefined);
+  const [panning, setPanning] = useState(false);
   const running = useStore(stores.live, (s) => s.running);
 
   useEffect(() => {
@@ -70,6 +85,17 @@ export function PlaygroundPage() {
         dark.addEventListener("change", onSchemeChange);
         cleanups.push(() => dark.removeEventListener("change", onSchemeChange));
 
+        // The wheel (and a trackpad pinch, which browsers report as a wheel with Ctrl held)
+        // zooms around the pointer. Registered by hand because React's wheel listeners are
+        // passive, and only an active one can stop the page from scrolling or zooming.
+        const onWheel = (event: WheelEvent) => {
+          event.preventDefault();
+          const factor = Math.exp(-wheelPixels(event) * WHEEL_ZOOM_RATE);
+          controller.zoomBy(factor, event.clientX, event.clientY);
+        };
+        canvas.addEventListener("wheel", onWheel, { passive: false });
+        cleanups.push(() => canvas.removeEventListener("wheel", onWheel));
+
         // Save settings whenever they change.
         const storage = browserStorage();
         cleanups.push(
@@ -92,29 +118,52 @@ export function PlaygroundPage() {
   const ready = status.state === "ready" ? status : undefined;
   useShortcuts(ready?.controller);
 
+  // A drag pans the view when it starts with the middle button, with Shift held, or while
+  // running (when cells can't be edited anyway); otherwise it draws.
   const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
-    if (!ready || event.button !== 0) return;
+    if (!ready) return;
+    const pans = event.button === 1 || (event.button === 0 && (event.shiftKey || running));
+    if (pans) {
+      event.preventDefault(); // no autoscroll or paste on middle click
+      panRef.current = { x: event.clientX, y: event.clientY };
+      setPanning(true);
+      // Keep receiving moves while the button is held, even outside the canvas.
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (event.button !== 0) return;
     const cell = ready.renderer.cellAt(event.clientX, event.clientY);
     if (cell && ready.controller.beginStroke(cell.x, cell.y)) {
-      // Keep receiving moves while the button is held, even outside the canvas.
       event.currentTarget.setPointerCapture(event.pointerId);
     }
   };
   const onPointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
     if (!ready || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const pan = panRef.current;
+    if (pan) {
+      ready.controller.panBy(event.clientX - pan.x, event.clientY - pan.y);
+      panRef.current = { x: event.clientX, y: event.clientY };
+      return;
+    }
     const cell = ready.renderer.cellAt(event.clientX, event.clientY);
     if (cell) ready.controller.continueStroke(cell.x, cell.y);
   };
-  const onPointerEnd = () => ready?.controller.endStroke();
+  const onPointerEnd = () => {
+    panRef.current = undefined;
+    setPanning(false);
+    ready?.controller.endStroke();
+  };
 
   return (
-    <div className={`${styles.page} ${running ? styles.running : ""}`}>
+    <div
+      className={`${styles.page} ${running ? styles.running : ""} ${panning ? styles.panning : ""}`}
+    >
       <h1 className={styles.visuallyHidden}>2D playground</h1>
       <div ref={stageRef} className={styles.stage}>
         <canvas
           ref={canvasRef}
           className={styles.canvas}
-          aria-label="Cell grid. While paused, click a cell to toggle it or drag to draw."
+          aria-label="Cell grid. While paused, click a cell to toggle it or drag to draw. Scroll to zoom; drag with Shift or the middle button to move around."
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}

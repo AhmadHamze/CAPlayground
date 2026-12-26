@@ -14,9 +14,18 @@ import type { Store } from "../store";
 import { lineCells } from "./line";
 import { DEFAULT_SETTINGS, isValidSide, type PlaygroundSettings, type Speed } from "./settings";
 
-/** Anything that can draw cells; the real one is `CanvasRenderer`. */
+/** Anything that can draw cells and be zoomed and panned; the real one is `CanvasRenderer`.
+ * View changes take effect on the next `draw`. */
 export interface CellRenderer {
   draw(view: CellView): void;
+  /** How much bigger cells are than when the whole grid fits (1 = fit). */
+  readonly zoom: number;
+  /** Zooms by `factor` around a pointer position, or around the center. */
+  zoomBy(factor: number, clientX?: number, clientY?: number): void;
+  /** Moves the grid by `(dx, dy)` CSS pixels. */
+  panBy(dx: number, dy: number): void;
+  /** Shows the whole grid. */
+  fitView(): void;
 }
 
 /** Frame timing, so tests can drive the loop by hand. */
@@ -40,6 +49,8 @@ export interface LiveState {
   population: number;
   /** Measured over the last second while running; null when paused or not measured yet. */
   stepsPerSecond: number | null;
+  /** How much bigger cells are drawn than when the whole grid fits (1 = fit). */
+  zoom: number;
 }
 
 export const INITIAL_LIVE_STATE: LiveState = {
@@ -47,7 +58,11 @@ export const INITIAL_LIVE_STATE: LiveState = {
   generation: 0,
   population: 0,
   stepsPerSecond: null,
+  zoom: 1,
 };
+
+/** Zoom factor of one zoom-in or zoom-out button press or key press. */
+export const ZOOM_STEP = 2;
 
 /** Longest frame gap the loop catches up on. After a long pause (a background tab, a
  * debugger) it continues from where it was instead of running hundreds of steps at once. */
@@ -233,6 +248,38 @@ export class PlaygroundController {
     this.#stroke = undefined;
   }
 
+  // ----- Zoom and pan (allowed while running) -----
+
+  /** Zooms by `factor` (2 = cells twice as big) around a pointer position (`clientX` /
+   * `clientY`), or around the center of the view. Zoom stays between "whole grid" and a
+   * maximum cell size. */
+  zoomBy(factor: number, clientX?: number, clientY?: number): void {
+    if (!(factor > 0) || !Number.isFinite(factor)) return;
+    this.#renderer.zoomBy(factor, clientX, clientY);
+    this.requestDraw();
+  }
+
+  zoomIn(): void {
+    this.zoomBy(ZOOM_STEP);
+  }
+
+  zoomOut(): void {
+    this.zoomBy(1 / ZOOM_STEP);
+  }
+
+  /** Moves the view so the grid follows a drag of `(dx, dy)` CSS pixels. */
+  panBy(dx: number, dy: number): void {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    this.#renderer.panBy(dx, dy);
+    this.requestDraw();
+  }
+
+  /** Shows the whole grid. */
+  fitView(): void {
+    this.#renderer.fitView();
+    this.requestDraw();
+  }
+
   // ----- Drawing and lifetime -----
 
   /** Redraws on the next frame, e.g. after the canvas was resized or the colors changed. */
@@ -284,6 +331,9 @@ export class PlaygroundController {
     if (this.#dirty) {
       this.#dirty = false;
       this.#renderer.draw(this.#engine.cells());
+      // After drawing, the zoom is exact: it includes window resizes and grid resizes (which
+      // reset the view), not only zoom commands.
+      this.#live.set({ zoom: this.#renderer.zoom });
     }
     this.#publishStats(time, running);
   };

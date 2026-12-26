@@ -135,7 +135,8 @@ Suggested prompt to start a phase in Claude Code:
 - [ ] Move the engine (the WASM instance) into a **Web Worker** behind the same engine interface (a proxy implementation). Transfer frames with transferable buffers or a `SharedArrayBuffer` (the latter needs COOP/COEP headers, so document what that requires on Cloudflare before choosing it).
 - [ ] Optimize the Rust stepper based on the profile (e.g. running neighbor sums, skipping inactive regions). Keep every optimization behind the tests, including the differential test against the TS reference stepper.
 - [ ] Measure the JS ↔ WASM boundary cost per frame (calls, view re-creation, `ImageData` fill) separately from stepping time; at small grids it may dominate.
-- [ ] Zoom (wheel/pinch) and pan (drag with a modifier or the middle mouse button) for large grids.
+- [x] Zoom (wheel, trackpad pinch, `+`/`−`/`0`, panel buttons) and pan (middle-button drag, Shift+drag, or any drag while running). Done early, after phase 2, to explore Replicator patterns at readable sizes.
+- [ ] Two-finger pinch zoom and pan on touch screens (phones can use the zoom buttons and one-finger drag while running for now).
 - [ ] Optional `/bench` page that runs the benchmark in the browser and shows generations per second.
 
 **Done when:** a 1024² grid runs without UI jank; before/after numbers are in DEVLOG.md.

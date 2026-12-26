@@ -7,6 +7,8 @@ export const SHORTCUTS: readonly { keys: string; action: string }[] = [
   { keys: "N or →", action: "Step one generation" },
   { keys: "R", action: "Randomize" },
   { keys: "C", action: "Clear" },
+  { keys: "+ / −", action: "Zoom in / out" },
+  { keys: "0", action: "Show the whole grid" },
 ];
 
 /** Typing in these must never trigger a shortcut. */
@@ -23,12 +25,17 @@ export function useShortcuts(controller: PlaygroundController | undefined): void
       if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
       if (event.target instanceof Element && event.target.closest(TEXT_ENTRY)) return;
       const key = event.key.toLowerCase();
-      // Holding N keeps stepping; holding the others shouldn't repeat their action.
-      if (event.repeat && key !== "n" && key !== "arrowright") return;
+      // Holding N or a zoom key repeats it; holding the others shouldn't repeat their action.
+      const repeats = ["n", "arrowright", "+", "=", "-"];
+      if (event.repeat && !repeats.includes(key)) return;
       if (key === " ") controller.toggleRunning();
       else if (key === "n" || key === "arrowright") controller.step();
       else if (key === "r") controller.randomize();
       else if (key === "c") controller.clear();
+      else if (key === "+" || key === "=")
+        controller.zoomIn(); // "=" is "+" without Shift
+      else if (key === "-") controller.zoomOut();
+      else if (key === "0") controller.fitView();
       else return;
       event.preventDefault(); // no page scroll on Space
     };

@@ -16,18 +16,23 @@
   background: var(--stage-bg);
 }
 
+/* The canvas fills the stage; the renderer draws the grid (and its outline) inside it. */
 .canvas {
   position: absolute;
   inset: 0;
   margin: auto;
-  outline: 1px solid var(--border);
   cursor: crosshair;
   /* Touches draw on the grid instead of scrolling or zooming the page. */
   touch-action: none;
 }
 
+/* While running, a drag moves the view. */
 .running .canvas {
-  cursor: default;
+  cursor: grab;
+}
+
+.panning .canvas {
+  cursor: grabbing;
 }
 
 .overlay {

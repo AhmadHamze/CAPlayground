@@ -8,6 +8,7 @@ import {
   type LiveState,
   MAX_FRAME_GAP_MS,
   PlaygroundController,
+  ZOOM_STEP,
 } from "./controller";
 import { lineCells } from "./line";
 import { DEFAULT_SETTINGS, type PlaygroundSettings } from "./settings";
@@ -46,12 +47,26 @@ class ManualScheduler implements FrameScheduler {
   }
 }
 
+/** Records draws; zoom is a plain number (the real geometry is tested in render.test.ts). */
 class FakeRenderer {
   draws = 0;
   last: CellView | undefined;
+  zoom = 1;
+  zoomCalls: [number, number | undefined, number | undefined][] = [];
+  pans: [number, number][] = [];
   draw(view: CellView): void {
     this.draws++;
     this.last = view;
+  }
+  zoomBy(factor: number, clientX?: number, clientY?: number): void {
+    this.zoomCalls.push([factor, clientX, clientY]);
+    this.zoom = Math.max(1, this.zoom * factor);
+  }
+  panBy(dx: number, dy: number): void {
+    this.pans.push([dx, dy]);
+  }
+  fitView(): void {
+    this.zoom = 1;
   }
 }
 
@@ -238,6 +253,48 @@ describe("settings", () => {
     controller.setBoundary("dead");
     controller.setSpeed("max");
     expect(settings.get()).toMatchObject({ boundary: "dead", speed: "max" });
+  });
+});
+
+describe("zoom and pan", () => {
+  it("zoom in and out by a fixed step around the center, and publish the zoom after drawing", () => {
+    const { controller, scheduler, renderer, live } = setup();
+    controller.zoomIn();
+    expect(renderer.zoomCalls).toEqual([[ZOOM_STEP, undefined, undefined]]);
+    expect(live.get().zoom).toBe(1); // not drawn yet
+    const before = renderer.draws;
+    scheduler.frame();
+    expect(renderer.draws).toBe(before + 1);
+    expect(live.get().zoom).toBe(ZOOM_STEP);
+    controller.zoomOut();
+    scheduler.frame();
+    expect(live.get().zoom).toBe(1);
+  });
+
+  it("zoom around a pointer, ignoring nonsense factors", () => {
+    const { controller, renderer } = setup();
+    controller.zoomBy(1.5, 100, 200);
+    controller.zoomBy(0);
+    controller.zoomBy(Number.NaN);
+    controller.zoomBy(Number.POSITIVE_INFINITY);
+    expect(renderer.zoomCalls).toEqual([[1.5, 100, 200]]);
+  });
+
+  it("pan and fit redraw, also while running, without touching the cells", () => {
+    const s = setup({ speed: 1 });
+    addBlinker(s, 5, 5);
+    s.controller.play();
+    s.controller.zoomIn();
+    s.controller.panBy(10, -4);
+    s.controller.panBy(Number.NaN, 0);
+    expect(s.renderer.pans).toEqual([[10, -4]]);
+    const before = s.renderer.draws;
+    s.scheduler.frame();
+    expect(s.renderer.draws).toBe(before + 1);
+    expect(s.live.get().generation).toBe(0);
+    s.controller.fitView();
+    s.scheduler.frame();
+    expect(s.live.get().zoom).toBe(1);
   });
 });
 
