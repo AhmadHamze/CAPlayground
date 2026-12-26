@@ -72,6 +72,9 @@ describe("playground settings", () => {
       width: 2048,
       height: DEFAULT_SETTINGS.height,
     });
+    for (const boundary of ["dead", "wrap", "clamp"] as const) {
+      expect(parseSettings({ boundary }).boundary).toBe(boundary);
+    }
   });
 
   it("round-trip through storage", () => {

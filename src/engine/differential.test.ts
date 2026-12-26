@@ -20,7 +20,7 @@ const SIZES: [number, number][] = [
   [17, 13],
   [64, 64],
 ];
-const BOUNDARIES: BoundaryKind[] = ["dead", "wrap"];
+const BOUNDARIES: BoundaryKind[] = ["dead", "wrap", "clamp"];
 // Life, HighLife, Seeds, an odd rule where empty cells are born (B0), and Replicator.
 const RULES = ["B3/S23", "B36/S23", "B2/S", "B0/S8", "B1357/S1357"];
 const GENERATIONS = 30;

@@ -353,6 +353,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_lone_corner_cell_is_still_under_clamp_but_dies_at_a_dead_edge() {
+        // With clamp, the three halo cells around the corner all copy the corner cell, so it
+        // sees 3 live neighbors (itself, three times) and survives under B3/S23. Its visible
+        // neighbors see at most 2 and stay dead.
+        let mut s = sim(5, 5, Boundary::Clamp, &[(0, 0)]);
+        s.step(4);
+        assert_eq!(live(&s), vec![(0, 0)]);
+
+        let mut s = sim(5, 5, Boundary::Dead, &[(0, 0)]);
+        s.step(1);
+        assert_eq!(s.population(), 0);
+    }
+
+    #[test]
+    fn a_domino_on_the_clamp_edge_is_a_still_life() {
+        // Two live cells on the top edge: each sees its partner, its own mirror copy and the
+        // partner's mirror copy (3 → survives). Below them, cells see at most 2 → no births.
+        let mut s = sim(6, 6, Boundary::Clamp, &[(2, 0), (3, 0)]);
+        s.step(3);
+        assert_eq!(live(&s), vec![(2, 0), (3, 0)]);
+    }
+
+    #[test]
     fn coordinates_outside_the_grid_are_errors() {
         let mut s = sim(3, 3, Boundary::Dead, &[]);
         assert_eq!(

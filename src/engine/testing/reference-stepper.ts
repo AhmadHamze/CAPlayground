@@ -40,6 +40,10 @@ export function referenceStep(
           if (boundary === "wrap") {
             nx = (nx + width) % width;
             ny = (ny + height) % height;
+          } else if (boundary === "clamp") {
+            // Beyond the edge, read the nearest cell inside the grid.
+            nx = Math.min(Math.max(nx, 0), width - 1);
+            ny = Math.min(Math.max(ny, 0), height - 1);
           } else if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
             continue; // beyond a dead edge
           }

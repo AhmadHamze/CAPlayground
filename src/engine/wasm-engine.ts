@@ -17,7 +17,7 @@ import {
   type Transform,
 } from "./types";
 
-const BOUNDARIES: readonly BoundaryKind[] = ["dead", "wrap"]; // index = boundary code
+const BOUNDARIES: readonly BoundaryKind[] = ["dead", "wrap", "clamp"]; // index = boundary code
 const TOPOLOGIES: readonly TopologyId[] = ["square-moore"]; // index = topology code
 
 /** Throws a RangeError unless `value` is a whole number from 0 to 2^32 - 1. WebAssembly would

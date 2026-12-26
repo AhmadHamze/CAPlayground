@@ -118,3 +118,9 @@ One short entry per significant decision: date, decision, alternatives considere
 - The shortcut help uses the browser's native `popover` attribute.
 **Alternatives:** the controller subscribing to the settings store instead of being called; applying rules as you type; a popover or dialog library.
 **Why:** explicit method calls are easier to follow and test than reactions to store changes; the rest avoids surprises and dependencies.
+
+### 2026-12-20 — A `clamp` boundary condition
+
+**Decision:** a third boundary, `clamp`: each halo cell copies the visible cell nearest to it, found by clamping its coordinates into the grid (so the corners copy the corner cell). WASM code 2; ABI version 4. When `reflect` is added, it mirrors *around* the edge cell (the halo cell next to the edge copies the cell one step inside), because with a one-cell halo a mirror that *includes* the edge cell gives exactly the same halo as `clamp`.
+**Alternatives:** the names `extend`, `edge` (numpy) or `replicate` (OpenCV); calling this `reflect`.
+**Why:** "clamp to edge" is the name most web developers know (WebGL textures), and it describes the computation exactly. Keeping it apart from `reflect` means the two boundaries stay different, and stay correct, once neighborhoods are wider than one cell.

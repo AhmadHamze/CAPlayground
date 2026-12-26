@@ -2,7 +2,9 @@
 // wasm-engine.ts; a Web Worker proxy will implement the same interface later.
 
 export type TopologyId = "square-moore";
-export type BoundaryKind = "dead" | "wrap";
+/** What lies beyond the edge: dead cells, the opposite edge (a torus), or a copy of the nearest
+ * edge cell. */
+export type BoundaryKind = "dead" | "wrap" | "clamp";
 
 /** One of the 8 symmetries of the square: mirror left-right first (if `flip`), then turn
  * `rotation` quarter turns clockwise. */

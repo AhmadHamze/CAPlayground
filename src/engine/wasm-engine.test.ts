@@ -71,6 +71,21 @@ describe("an engine", () => {
     engine.dispose();
   });
 
+  it("switches boundary: a lone corner cell survives only under clamp", () => {
+    const engine = module.createEngine(LIFE);
+    engine.setCell(0, 0, 1);
+    engine.setBoundary("clamp");
+    expect(engine.boundary).toBe("clamp");
+    expect(engine.serialize().boundary).toBe("clamp");
+    // The three cells beyond the corner copy it: 3 live neighbors, so it survives.
+    engine.step(2);
+    expect(live(engine)).toEqual(["0,0"]);
+    engine.setBoundary("dead");
+    engine.step();
+    expect(engine.population()).toBe(0);
+    engine.dispose();
+  });
+
   it("keeps the old rule when a new one is invalid, with a readable reason", () => {
     const engine = module.createEngine(LIFE);
     expect(engine.setRule("B3/S2x")).toEqual({

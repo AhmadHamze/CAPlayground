@@ -4,7 +4,7 @@
 import { EngineError } from "./types";
 
 /** Must equal `ABI_VERSION` in crates/engine/src/lib.rs. */
-export const EXPECTED_ABI_VERSION = 3;
+export const EXPECTED_ABI_VERSION = 4;
 
 type Ptr = number;
 type Handle = number;
