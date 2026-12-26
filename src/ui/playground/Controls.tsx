@@ -19,6 +19,7 @@ export function Controls(props: ControlsProps) {
     <>
       <Playback {...props} />
       <Readout live={props.live} />
+      <ZoomField {...props} />
       <RuleField {...props} />
       <SizeField {...props} />
       <BoundaryField {...props} />
@@ -85,6 +86,51 @@ function Readout({ live }: { live: Store<LiveState> }) {
         <dd>{stepsPerSecond === null ? "–" : `${format.format(Math.round(stepsPerSecond))}/s`}</dd>
       </dl>
       {running && <p className={styles.hint}>Pause to edit cells.</p>}
+    </section>
+  );
+}
+
+const zoomFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+
+function ZoomField({ controller, live }: ControlsProps) {
+  const zoom = useStore(live, (s) => s.zoom);
+  const fitted = zoom <= 1;
+  return (
+    <section className={styles.group} aria-label="Zoom">
+      <span className={styles.field}>
+        Zoom: {fitted ? "whole grid" : `${zoomFormat.format(zoom)}×`}
+      </span>
+      <div className={styles.row}>
+        <button
+          type="button"
+          onClick={() => controller.zoomOut()}
+          disabled={fitted}
+          aria-label="Zoom out"
+          aria-keyshortcuts="-"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          onClick={() => controller.zoomIn()}
+          aria-label="Zoom in"
+          aria-keyshortcuts="+"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          onClick={() => controller.fitView()}
+          disabled={fitted}
+          aria-keyshortcuts="0"
+        >
+          Fit
+        </button>
+      </div>
+      <p className={styles.hint}>
+        Scroll over the grid to zoom. Drag with Shift or the middle button to move around (or just
+        drag while running).
+      </p>
     </section>
   );
 }
@@ -313,7 +359,8 @@ function ShortcutsHelp() {
         </dl>
         <p className={styles.hint}>
           While paused, click a cell to toggle it, or drag to draw (or erase, if you start on a live
-          cell).
+          cell). Scroll to zoom around the pointer; drag with Shift or the middle button, or any
+          drag while running, to move around.
         </p>
       </div>
     </section>
