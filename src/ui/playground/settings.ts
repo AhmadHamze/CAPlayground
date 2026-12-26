@@ -35,6 +35,12 @@ export function isSpeed(value: unknown): value is Speed {
   return SPEEDS.some((speed) => speed === value);
 }
 
+const BOUNDARIES: readonly BoundaryKind[] = ["dead", "wrap", "clamp"];
+
+function isBoundary(value: unknown): value is BoundaryKind {
+  return BOUNDARIES.some((boundary) => boundary === value);
+}
+
 export function isValidSide(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_SIDE;
 }
@@ -50,7 +56,7 @@ export function parseSettings(data: unknown): PlaygroundSettings {
     speed: isSpeed(speed) ? speed : d.speed,
     width: isValidSide(width) ? width : d.width,
     height: isValidSide(height) ? height : d.height,
-    boundary: boundary === "dead" || boundary === "wrap" ? boundary : d.boundary,
+    boundary: isBoundary(boundary) ? boundary : d.boundary,
     rule: typeof rule === "string" && rule.length > 0 && rule.length <= 100 ? rule : d.rule,
     density: typeof density === "number" && density >= 0 && density <= 1 ? density : d.density,
   };

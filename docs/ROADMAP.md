@@ -72,6 +72,7 @@ Suggested prompt to start a phase in Claude Code:
   - [x] Speed dropdown (e.g. 1, 5, 10, 30, 60 steps/s, Max)
   - [x] Dimensions dropdown (e.g. 32², 64², 128², 256², 512², plus custom W×H). Resizing keeps the existing pattern centered.
   - [x] Boundary condition dropdown (dead / wrap)
+  - [x] A third boundary, `clamp`: cells beyond the edge copy the nearest edge cell (added after the phase, on request)
   - [x] Rule input: a text field with a presets dropdown (Life, HighLife, Seeds, Day & Night `B3678/S34678`, Maze `B3/S12345`, Replicator `B1357/S1357`) and inline validation errors
   - [x] Randomize (with density slider) and Clear
   - [x] Live readout: generation and population
@@ -90,7 +91,7 @@ Suggested prompt to start a phase in Claude Code:
 
 **Goal:** patterns move in and out of the site easily, including links into blog posts.
 
-- [ ] RLE in Rust (`crates/engine/src/formats/rle.rs`; decided in phase 1). Phase 1 already reads the header, `#` comments, 2-state run lengths and Golly `:T`/`:P` bounded-grid suffixes. Still to do: the **writer** (line wrapping at 70 chars, app-specific `#C` lines for anything RLE can't express) and **multi-state** symbols (`.`, `A`–`X`, `pA`…), parsed now even though only 2 states render, so phase 6 has them ready. The TS side already gets parsed RLE through `EngineModule.parseRle`.
+- [ ] RLE in Rust (`crates/engine/src/formats/rle.rs`; decided in phase 1). Phase 1 already reads the header, `#` comments, 2-state run lengths and Golly `:T`/`:P` bounded-grid suffixes. Still to do: the **writer** (line wrapping at 70 chars, app-specific `#C` lines for anything RLE can't express) and **multi-state** symbols (`.`, `A`–`X`, `pA`…), parsed now even though only 2 states render, so phase 6 has them ready. Golly has no equivalent of the `clamp` boundary: the writer records it in an app-specific `#C` line (with a `:P` suffix, the closest thing Golly can open), and the reader restores it from that line. The TS side already gets parsed RLE through `EngineModule.parseRle`.
 - [ ] Round-trip tests: parse → write → parse gives identical state. Include real-world RLE samples with comments and odd whitespace.
 - [ ] CSV export and import (integers, rows = lines), in Rust next to RLE.
 - [ ] UI: "Download" menu (RLE, CSV, PNG snapshot); "Import" via file picker, drag-and-drop onto the grid, and pasting RLE text into a dialog. Importing a pattern larger than the grid asks whether to resize.

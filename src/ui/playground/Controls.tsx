@@ -255,6 +255,7 @@ function BoundaryField({ controller, settings }: ControlsProps) {
         >
           <option value="wrap">Wrap around (torus)</option>
           <option value="dead">Dead (nothing beyond)</option>
+          <option value="clamp">Clamp (copy the edge cells)</option>
         </select>
       </label>
     </section>

@@ -13,8 +13,17 @@ pub enum Boundary {
     /// The grid wraps around like a torus: leaving the right edge re-enters on the left, and
     /// leaving the bottom re-enters at the top.
     Wrap,
-    // `Reflect` (mirror the cells next to the edge) goes here later.
+    /// Each cell beyond the edge copies the nearest visible cell: the cell straight across the
+    /// edge, or the corner cell for the diagonal corners. As if the edge rows and columns were
+    /// stretched outwards ("clamp to edge" in graphics, "edge"/"replicate" padding in image
+    /// processing).
+    Clamp,
+    // `Reflect` goes here later. With a one-cell halo, a mirror that includes the edge cell is
+    // exactly `Clamp`, so `Reflect` should mirror around the edge cell (see DECISIONS.md).
 }
+
+/// Every boundary condition, in the order of their WASM codes (see `wasm_api.rs`).
+pub const ALL: [Boundary; 3] = [Boundary::Dead, Boundary::Wrap, Boundary::Clamp];
 
 impl Boundary {
     /// Stable identifier used in serialized state and the TypeScript API.
@@ -22,6 +31,7 @@ impl Boundary {
         match self {
             Boundary::Dead => "dead",
             Boundary::Wrap => "wrap",
+            Boundary::Clamp => "clamp",
         }
     }
 
@@ -30,6 +40,7 @@ impl Boundary {
         match id {
             "dead" => Some(Boundary::Dead),
             "wrap" => Some(Boundary::Wrap),
+            "clamp" => Some(Boundary::Clamp),
             _ => None,
         }
     }
@@ -49,6 +60,13 @@ impl Boundary {
                     // is a modulo that is never negative, unlike `%` (-1 % 5 == -1 in Rust).
                     let x = (bx as isize - halo as isize).rem_euclid(width as isize) as usize;
                     let y = (by as isize - halo as isize).rem_euclid(height as isize) as usize;
+                    buffer[(y + halo) * stride + (x + halo)]
+                }
+                Boundary::Clamp => {
+                    // Buffer coordinates → the nearest visible cell: `clamp` pulls a value into
+                    // the range, so halo columns left of the grid map to column 0, and so on.
+                    let x = (bx as isize - halo as isize).clamp(0, width as isize - 1) as usize;
+                    let y = (by as isize - halo as isize).clamp(0, height as isize - 1) as usize;
                     buffer[(y + halo) * stride + (x + halo)]
                 }
             };
@@ -137,8 +155,44 @@ mod tests {
     }
 
     #[test]
+    fn clamp_copies_the_nearest_edge_cell() {
+        let mut grid = numbered_3x3();
+        Boundary::Clamp.fill_halo(&mut grid);
+        // Corners copy the corner cell.
+        assert_eq!(at(&grid, -1, -1), 1);
+        assert_eq!(at(&grid, 3, -1), 3);
+        assert_eq!(at(&grid, -1, 3), 7);
+        assert_eq!(at(&grid, 3, 3), 9);
+        // Edges copy the cell straight across.
+        for i in 0..3 {
+            assert_eq!(at(&grid, i, -1), (i + 1) as u8, "top");
+            assert_eq!(at(&grid, i, 3), (i + 7) as u8, "bottom");
+            assert_eq!(at(&grid, -1, i), (3 * i + 1) as u8, "left");
+            assert_eq!(at(&grid, 3, i), (3 * i + 3) as u8, "right");
+        }
+        assert_eq!(at(&grid, 1, 1), 5, "visible cells are untouched");
+    }
+
+    #[test]
+    fn clamp_works_with_a_thick_halo_and_a_single_row() {
+        // A 3×1 grid with a two-cell halo: every halo cell takes the value of the nearest
+        // visible cell, however far out it is.
+        let mut grid = Grid::new(3, 1, 2).unwrap();
+        for x in 0..3 {
+            grid.set(x, 0, (x + 1) as u8);
+        }
+        Boundary::Clamp.fill_halo(&mut grid);
+        for y in -2..=2 {
+            assert_eq!(at(&grid, -2, y), 1);
+            assert_eq!(at(&grid, -1, y), 1);
+            assert_eq!(at(&grid, 1, y), 2);
+            assert_eq!(at(&grid, 4, y), 3);
+        }
+    }
+
+    #[test]
     fn id_round_trips() {
-        for boundary in [Boundary::Dead, Boundary::Wrap] {
+        for boundary in ALL {
             assert_eq!(Boundary::from_id(boundary.id()), Some(boundary));
         }
         assert_eq!(Boundary::from_id("reflect"), None);

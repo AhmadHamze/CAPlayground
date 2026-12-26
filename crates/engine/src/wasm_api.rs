@@ -96,6 +96,7 @@ fn boundary_from_code(code: u32) -> Option<Boundary> {
     match code {
         0 => Some(Boundary::Dead),
         1 => Some(Boundary::Wrap),
+        2 => Some(Boundary::Clamp),
         _ => None,
     }
 }
@@ -104,6 +105,7 @@ fn boundary_code(boundary: Boundary) -> u32 {
     match boundary {
         Boundary::Dead => 0,
         Boundary::Wrap => 1,
+        Boundary::Clamp => 2,
     }
 }
 
@@ -242,7 +244,7 @@ pub unsafe extern "C" fn engine_topology(handle: *const Simulation) -> u32 {
     })
 }
 
-/// Boundary code: 0 = dead, 1 = wrap.
+/// Boundary code: 0 = dead, 1 = wrap, 2 = clamp.
 ///
 /// # Safety
 /// `handle` must satisfy the module's safety contract.
@@ -706,7 +708,7 @@ pub unsafe extern "C" fn rle_has_bounded_grid(handle: *const Rle) -> u32 {
     unsafe { parsed(handle) }.map_or(0, |r| u32::from(r.bounded_grid.is_some()))
 }
 
-/// Boundary code of the bounded grid (0 = dead, 1 = wrap); 0 if there is none.
+/// Boundary code of the bounded grid (0 = dead, 1 = wrap; Golly has no clamp); 0 if there is none.
 ///
 /// # Safety
 /// `handle` must satisfy the module's safety contract.
@@ -797,6 +799,16 @@ mod tests {
         // SAFETY: same allocation, freed once.
         unsafe { engine_dealloc(ptr, len) };
         handle
+    }
+
+    #[test]
+    fn boundary_codes_round_trip_in_order() {
+        // Code = position in `boundary::ALL`; the TypeScript wrapper relies on this order.
+        for (code, boundary) in crate::boundary::ALL.into_iter().enumerate() {
+            assert_eq!(boundary_code(boundary), code as u32);
+            assert_eq!(boundary_from_code(code as u32), Some(boundary));
+        }
+        assert_eq!(boundary_from_code(crate::boundary::ALL.len() as u32), None);
     }
 
     #[test]

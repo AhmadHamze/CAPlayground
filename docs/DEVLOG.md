@@ -88,3 +88,17 @@ Notable findings, newest at the bottom: benchmarks with numbers, bugs that taugh
 - **A canvas sized from its container must not size its container.** The canvas is absolutely positioned inside the stage, so measuring the stage (via `ResizeObserver`) and then resizing the canvas can't feed back into another resize.
 - **Space on a focused button.** After clicking Play with the mouse, focus stays on the button, and Space would both trigger the shortcut and "click" the button. The click happens on key *release*, so the shortcut handler also cancels the `keyup` of Space on buttons.
 - **Floating-point time.** Sixty frames of 1000/60 ms add up to 999.9999… ms, so "after one second at 10 steps/s" gave 9 steps in a test. The tests now run one extra frame; the accumulator itself carries fractions forward, so nothing is lost in the app.
+
+---
+
+## 2026-12-20 — A third boundary: clamp
+
+Cells beyond the edge now can copy the nearest edge cell (`clamp`), as in "edge" padding for a 2D convolution. Implementing it took one `match` arm in `boundary.rs`; everything else (the stepper, the hot loop) is unchanged, which is what the halo design was for.
+
+**Surprising behavior:** a cell on the edge sees its own mirror copy as a neighbor, and a corner cell sees itself *three* times. So under Life (`B3/S23`):
+- a single live cell in a corner is a **still life** (3 live neighbors, all of them itself), where with dead edges it dies at once;
+- two live cells side by side on an edge (a domino) are also still: each sees its partner, its own copy and its partner's copy.
+
+Edges stop being walls that kill patterns and start acting like a mirror that keeps them alive.
+
+**Rust lesson: exhaustive `match`.** Adding `Boundary::Clamp` to the enum made the compiler point at every `match` over boundaries that didn't handle the new case yet (halo filling, the id strings, the WASM codes). The wrapper's TypeScript union type `BoundaryKind` did the same for the UI side. Neither could be forgotten silently.
