@@ -18,7 +18,7 @@ import {
 } from "./types";
 
 const BOUNDARIES: readonly BoundaryKind[] = ["dead", "wrap", "clamp"]; // index = boundary code
-const TOPOLOGIES: readonly TopologyId[] = ["square-moore"]; // index = topology code
+const TOPOLOGIES: readonly TopologyId[] = ["square-moore", "square-von-neumann"]; // index = topology code
 
 /** Throws a RangeError unless `value` is a whole number from 0 to 2^32 - 1. WebAssembly would
  * otherwise silently truncate 1.5 to 1 and wrap -1 around to 4294967295. */
@@ -31,12 +31,6 @@ function assertUint32(name: string, value: number): void {
 function boundaryCode(boundary: BoundaryKind): number {
   const code = BOUNDARIES.indexOf(boundary);
   if (code < 0) throw new EngineError(`unknown boundary "${boundary}"`);
-  return code;
-}
-
-function topologyCode(topology: TopologyId): number {
-  const code = TOPOLOGIES.indexOf(topology);
-  if (code < 0) throw new EngineError(`unknown topology "${topology}"`);
   return code;
 }
 
@@ -221,10 +215,9 @@ class WasmEngine implements Engine {
 function createEngine(raw: RawExports, config: EngineConfig): WasmEngine {
   assertUint32("width", config.width);
   assertUint32("height", config.height);
-  const topology = topologyCode(config.topology ?? "square-moore");
   const boundary = boundaryCode(config.boundary);
   const handle = withString(raw, config.rule, (ptr, len) =>
-    raw.engine_create(topology, boundary, config.width, config.height, ptr, len),
+    raw.engine_create(boundary, config.width, config.height, ptr, len),
   );
   if (handle === 0) throw new EngineError(lastError(raw));
   return new WasmEngine(raw, handle);
@@ -236,6 +229,11 @@ function restoreEngine(raw: RawExports, state: SimulationState): Engine {
   }
   const engine = createEngine(raw, state);
   try {
+    if (state.topology !== engine.topology) {
+      throw new EngineError(
+        `the state's topology "${state.topology}" doesn't match its rule ${engine.rule}`,
+      );
+    }
     engine.restoreCellsAndGeneration(state.cells, state.generation);
     return engine;
   } catch (error) {
@@ -281,9 +279,8 @@ function parseRle(raw: RawExports, text: string): ParsedRle {
   }
 }
 
-function checkRule(raw: RawExports, text: string, topology: TopologyId): RuleCheck {
-  const code = topologyCode(topology);
-  const handle = withString(raw, text, (ptr, len) => raw.rule_parse(code, ptr, len));
+function checkRule(raw: RawExports, text: string): RuleCheck {
+  const handle = withString(raw, text, (ptr, len) => raw.rule_parse(ptr, len));
   if (handle === 0) return { ok: false, error: lastError(raw) };
   try {
     return {
@@ -302,6 +299,6 @@ export function createEngineModule(raw: RawExports): EngineModule {
     createEngine: (config) => createEngine(raw, config),
     restoreEngine: (state) => restoreEngine(raw, state),
     parseRle: (text) => parseRle(raw, text),
-    checkRule: (text, topology = "square-moore") => checkRule(raw, text, topology),
+    checkRule: (text) => checkRule(raw, text),
   };
 }

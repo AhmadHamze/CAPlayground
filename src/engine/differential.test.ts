@@ -21,8 +21,9 @@ const SIZES: [number, number][] = [
   [64, 64],
 ];
 const BOUNDARIES: BoundaryKind[] = ["dead", "wrap", "clamp"];
-// Life, HighLife, Seeds, an odd rule where empty cells are born (B0), and Replicator.
-const RULES = ["B3/S23", "B36/S23", "B2/S", "B0/S8", "B1357/S1357"];
+// Life, HighLife, Seeds, an odd rule where empty cells are born (B0), Replicator, and
+// two rules with 4 neighbors: parity, and one that treats live and dead cells differently.
+const RULES = ["B3/S23", "B36/S23", "B2/S", "B0/S8", "B1357/S1357", "B13/S13V", "B2/S013V"];
 const GENERATIONS = 30;
 
 describe("WASM engine vs. reference stepper", () => {

@@ -7,10 +7,11 @@
 use crate::boundary::Boundary;
 use crate::grid::Grid;
 use crate::rule::CompiledRule;
-use crate::topology::Topology;
 
-/// Advances `grid` by one generation.
-pub fn step(grid: &mut Grid, topology: Topology, boundary: Boundary, rule: &CompiledRule) {
+/// Advances `grid` by one generation. The rule decides which cells are neighbors.
+pub fn step(grid: &mut Grid, boundary: Boundary, rule: &CompiledRule) {
+    let topology = rule.topology();
+    debug_assert!(grid.halo() >= topology.halo(), "the halo is too thin");
     boundary.fill_halo(grid);
 
     let (width, height, halo, stride) = (grid.width(), grid.height(), grid.halo(), grid.stride());

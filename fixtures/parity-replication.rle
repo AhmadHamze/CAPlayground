@@ -1,0 +1,8 @@
+#N Parity rule replication
+#C Each cell becomes the sum of its up, down, left and right neighbors modulo 2. Worked out by
+#C hand: that is addition modulo 2, so after 2^k generations any pattern is replaced by 4 copies
+#C of itself, moved 2^k cells up, down, left and right. Here 2^k = 4 and the pattern is a glider.
+#C test: evolve after=4 expect=5bo$6bo$4b3o2$bo7bo$2bo7bo$3o5b3o2$5bo$6bo$4b3o!
+#C test: population after=4 count=20
+x = 11, y = 11, rule = B13/S13V:P11,11
+4$5bo$6bo$4b3o!

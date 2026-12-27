@@ -4,6 +4,9 @@
 //! hot loop does one table lookup per cell instead of interpreting the rule. Parsing goes
 //! through a registry: each rule family has a parser, and adding a family (Generations,
 //! Hensel notation, MAP strings…) means adding a parser to `PARSERS`, not touching the stepper.
+//!
+//! The rule text also says which cells are neighbors (`B3/S23` means 8, `B13/S13V` means 4), so a
+//! compiled rule carries its topology.
 
 mod bs;
 
@@ -18,6 +21,8 @@ pub struct CompiledRule {
     name: String,
     /// Number of cell states the rule uses (2 for B/S rules: dead and alive).
     states: u8,
+    /// Which cells count as neighbors.
+    topology: Topology,
     /// Entries per state: neighbor counts 0..=neighbor_count.
     counts: usize,
     /// `table[state * counts + live_neighbors]` is the next state.
@@ -53,6 +58,7 @@ impl CompiledRule {
         Ok(CompiledRule {
             name: name.into(),
             states,
+            topology,
             counts,
             table,
         })
@@ -66,6 +72,11 @@ impl CompiledRule {
     /// Number of states the rule uses.
     pub fn states(&self) -> u8 {
         self.states
+    }
+
+    /// Which cells count as neighbors.
+    pub fn topology(&self) -> Topology {
+        self.topology
     }
 
     /// The lookup table and its row length (entries per state), for the stepper.
@@ -109,20 +120,20 @@ impl fmt::Display for RuleError {
 
 /// A rule family's parser. Returns `None` if the text isn't written in this family's notation
 /// at all (so the next parser gets a try), or `Some(result)` if it is.
-type Parser = fn(&str, Topology) -> Option<Result<CompiledRule, RuleError>>;
+type Parser = fn(&str) -> Option<Result<CompiledRule, RuleError>>;
 
 /// The registry: parsers are tried in order.
 const PARSERS: &[Parser] = &[bs::parse];
 
-/// Parses a rule string for the given topology.
-pub fn parse_rule(text: &str, topology: Topology) -> Result<CompiledRule, RuleError> {
+/// Parses a rule string.
+pub fn parse_rule(text: &str) -> Result<CompiledRule, RuleError> {
     let text = text.trim();
     if text.is_empty() {
         return Err(RuleError::new("the rule is empty"));
     }
     PARSERS
         .iter()
-        .find_map(|parse| parse(text, topology))
+        .find_map(|parse| parse(text))
         .unwrap_or_else(|| {
             Err(RuleError::new(format!(
                 "\"{text}\" is not a rule notation this app knows; try B/S notation such as B3/S23"
@@ -138,17 +149,14 @@ mod tests {
 
     #[test]
     fn empty_and_unknown_rules_are_rejected() {
-        assert_eq!(
-            parse_rule("  ", MOORE).unwrap_err().message(),
-            "the rule is empty"
-        );
-        let err = parse_rule("hello", MOORE).unwrap_err();
+        assert_eq!(parse_rule("  ").unwrap_err().message(), "the rule is empty");
+        let err = parse_rule("hello").unwrap_err();
         assert!(err.message().contains("B3/S23"), "{err}");
     }
 
     #[test]
     fn surrounding_whitespace_is_ignored() {
-        assert_eq!(parse_rule("  B3/S23\n", MOORE).unwrap().name(), "B3/S23");
+        assert_eq!(parse_rule("  B3/S23\n").unwrap().name(), "B3/S23");
     }
 
     #[test]
@@ -162,7 +170,7 @@ mod tests {
 
     #[test]
     fn unknown_states_die() {
-        let life = parse_rule("B3/S23", MOORE).unwrap();
+        let life = parse_rule("B3/S23").unwrap();
         assert_eq!(life.next_state(7, 3), 0);
     }
 }

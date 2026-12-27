@@ -109,10 +109,10 @@ fn boundary_code(boundary: Boundary) -> u32 {
     }
 }
 
-fn topology_from_code(code: u32) -> Option<Topology> {
-    match code {
-        0 => Some(Topology::SquareMoore),
-        _ => None,
+fn topology_code(topology: Topology) -> u32 {
+    match topology {
+        Topology::SquareMoore => 0,
+        Topology::SquareVonNeumann => 1,
     }
 }
 
@@ -169,7 +169,6 @@ pub unsafe extern "C" fn engine_dealloc(ptr: *mut u8, len: usize) {
 /// `(rule_ptr, rule_len)` must satisfy the module's safety contract.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn engine_create(
-    topology: u32,
     boundary: u32,
     width: u32,
     height: u32,
@@ -184,13 +183,11 @@ pub unsafe extern "C" fn engine_create(
             return std::ptr::null_mut();
         }
     };
-    let (Some(topology), Some(boundary)) =
-        (topology_from_code(topology), boundary_from_code(boundary))
-    else {
-        fail("unknown topology or boundary code");
+    let Some(boundary) = boundary_from_code(boundary) else {
+        fail(format!("unknown boundary code {boundary}"));
         return std::ptr::null_mut();
     };
-    match Simulation::new(width as usize, height as usize, topology, boundary, rule) {
+    match Simulation::new(width as usize, height as usize, boundary, rule) {
         // `Box::new` moves the Simulation to the heap; `into_raw` gives JavaScript the pointer
         // and makes it responsible for freeing it via `engine_destroy`.
         Ok(simulation) => Box::into_raw(Box::new(simulation)),
@@ -232,16 +229,14 @@ pub unsafe extern "C" fn engine_height(handle: *const Simulation) -> u32 {
     unsafe { engine(handle) }.map_or(0, |s| s.height() as u32)
 }
 
-/// Topology code: 0 = square-moore.
+/// Code of the rule's topology: 0 = square-moore, 1 = square-von-neumann.
 ///
 /// # Safety
 /// `handle` must satisfy the module's safety contract.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn engine_topology(handle: *const Simulation) -> u32 {
     // SAFETY: forwarded from this function's contract.
-    unsafe { engine(handle) }.map_or(0, |s| match s.topology() {
-        Topology::SquareMoore => 0,
-    })
+    unsafe { engine(handle) }.map_or(0, |s| topology_code(s.topology()))
 }
 
 /// Boundary code: 0 = dead, 1 = wrap, 2 = clamp.
@@ -555,24 +550,16 @@ pub unsafe extern "C" fn engine_stamp(
 
 // ----- Rules on their own, for checking a rule without applying it. -----
 
-/// Parses a rule for the given topology. Returns a handle, or null on error (see
+/// Parses a rule. Returns a handle, or null on error (see
 /// [`engine_last_error_ptr`]). Free with [`rule_destroy`].
 ///
 /// # Safety
 /// `(ptr, len)` must satisfy the module's safety contract.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rule_parse(
-    topology: u32,
-    ptr: *const u8,
-    len: usize,
-) -> *mut CompiledRule {
-    let Some(topology) = topology_from_code(topology) else {
-        fail(format!("unknown topology code {topology}"));
-        return std::ptr::null_mut();
-    };
+pub unsafe extern "C" fn rule_parse(ptr: *const u8, len: usize) -> *mut CompiledRule {
     // SAFETY: forwarded from this function's contract.
-    let result = unsafe { text(ptr, len) }
-        .and_then(|text| parse_rule(text, topology).map_err(|e| e.to_string()));
+    let result =
+        unsafe { text(ptr, len) }.and_then(|text| parse_rule(text).map_err(|e| e.to_string()));
     match result {
         Ok(rule) => Box::into_raw(Box::new(rule)),
         Err(message) => {
@@ -795,7 +782,7 @@ mod tests {
     fn create(width: u32, height: u32, rule: &str) -> *mut Simulation {
         let (ptr, len) = alloc_str(rule);
         // SAFETY: `(ptr, len)` comes from engine_alloc and is freed only after the call.
-        let handle = unsafe { engine_create(0, 0, width, height, ptr, len) };
+        let handle = unsafe { engine_create(0, width, height, ptr, len) };
         // SAFETY: same allocation, freed once.
         unsafe { engine_dealloc(ptr, len) };
         handle
@@ -809,6 +796,14 @@ mod tests {
             assert_eq!(boundary_from_code(code as u32), Some(boundary));
         }
         assert_eq!(boundary_from_code(crate::boundary::ALL.len() as u32), None);
+    }
+
+    #[test]
+    fn topology_codes_follow_the_order_of_all() {
+        // The TypeScript wrapper relies on this order.
+        for (code, topology) in crate::topology::ALL.into_iter().enumerate() {
+            assert_eq!(topology_code(topology), code as u32);
+        }
     }
 
     #[test]
@@ -882,7 +877,7 @@ mod tests {
         let (ptr, len) = alloc_str(" b36/s23 ");
         // SAFETY: (whole block) `(ptr, len)` and the rule handle are live until freed below.
         unsafe {
-            let handle = rule_parse(0, ptr, len);
+            let handle = rule_parse(ptr, len);
             assert!(!handle.is_null());
             let name = std::slice::from_raw_parts(rule_name_ptr(handle), rule_name_len(handle));
             assert_eq!(name, b"B36/S23");
@@ -892,10 +887,8 @@ mod tests {
         let (ptr, len) = alloc_str("B3/S2x");
         // SAFETY: (whole block) as above; a failed parse returns null, which needs no destroy.
         unsafe {
-            assert!(rule_parse(0, ptr, len).is_null());
+            assert!(rule_parse(ptr, len).is_null());
             assert!(last_error().contains("unexpected 'x'"));
-            assert!(rule_parse(7, ptr, len).is_null());
-            assert!(last_error().contains("topology"), "{}", last_error());
             assert_eq!(rule_name_len(std::ptr::null()), 0);
             rule_destroy(std::ptr::null_mut());
             engine_dealloc(ptr, len);

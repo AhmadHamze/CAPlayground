@@ -9,7 +9,6 @@ use ca_engine::boundary::Boundary;
 use ca_engine::formats::rle::{self, Rle};
 use ca_engine::pattern::{Pattern, Transform};
 use ca_engine::simulation::Simulation;
-use ca_engine::topology::Topology;
 
 /// One `#C test:` line.
 #[derive(Debug)]
@@ -88,8 +87,7 @@ fn setup(rle: &Rle, margin: usize) -> Result<(Simulation, (usize, usize)), Strin
             (margin, margin),
         ),
     };
-    let mut sim = Simulation::new(width, height, Topology::SquareMoore, boundary, rule)
-        .map_err(|e| e.to_string())?;
+    let mut sim = Simulation::new(width, height, boundary, rule).map_err(|e| e.to_string())?;
     sim.stamp(pattern, origin.0, origin.1, Transform::default())
         .map_err(|e| e.to_string())?;
     Ok((sim, origin))
@@ -267,8 +265,7 @@ fn a_stamped_glider_flies_in_its_transformed_direction() {
             for _ in 0..rotation {
                 (dx, dy) = (-dy, dx);
             }
-            let mut sim =
-                Simulation::new(16, 16, Topology::SquareMoore, Boundary::Dead, "B3/S23").unwrap();
+            let mut sim = Simulation::new(16, 16, Boundary::Dead, "B3/S23").unwrap();
             sim.stamp(&glider, 6, 6, Transform { rotation, flip })
                 .unwrap();
             let start = live_cells(&sim);
