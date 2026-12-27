@@ -1,5 +1,5 @@
-//! `Simulation`: the engine's public Rust API. It owns the grid, the topology, the boundary
-//! condition, the rule and the generation counter, and performs every edit.
+//! `Simulation`: the engine's public Rust API. It owns the grid, the boundary condition, the rule
+//! (which brings its topology) and the generation counter, and performs every edit.
 
 use std::fmt;
 
@@ -76,7 +76,6 @@ impl From<RuleError> for SimulationError {
 #[derive(Debug, Clone)]
 pub struct Simulation {
     grid: Grid,
-    topology: Topology,
     boundary: Boundary,
     rule: CompiledRule,
     generation: u64,
@@ -87,16 +86,14 @@ impl Simulation {
     pub fn new(
         width: usize,
         height: usize,
-        topology: Topology,
         boundary: Boundary,
         rule: &str,
     ) -> Result<Simulation, SimulationError> {
         // `?` returns early with the error if the call failed, converting it via `From`.
-        let rule = parse_rule(rule, topology)?;
-        let grid = Grid::new(width, height, topology.halo())?;
+        let rule = parse_rule(rule)?;
+        let grid = Grid::new(width, height, rule.topology().halo())?;
         Ok(Simulation {
             grid,
-            topology,
             boundary,
             rule,
             generation: 0,
@@ -111,8 +108,9 @@ impl Simulation {
         self.grid.height()
     }
 
+    /// Which cells are neighbors; decided by the rule.
     pub fn topology(&self) -> Topology {
-        self.topology
+        self.rule.topology()
     }
 
     pub fn boundary(&self) -> Boundary {
@@ -135,18 +133,21 @@ impl Simulation {
     /// Advances `n` generations.
     pub fn step(&mut self, n: u32) {
         for _ in 0..n {
-            stepper::step(&mut self.grid, self.topology, self.boundary, &self.rule);
+            stepper::step(&mut self.grid, self.boundary, &self.rule);
         }
         self.generation += u64::from(n);
     }
 
-    /// Replaces the rule. On error the current rule stays.
+    /// Replaces the rule, and with it the topology. On error the current rule stays.
     pub fn set_rule(&mut self, text: &str) -> Result<(), RuleError> {
-        self.rule = parse_rule(text, self.topology)?;
+        self.set_compiled_rule(parse_rule(text)?);
         Ok(())
     }
 
     /// Replaces the rule with an already compiled one (e.g. from a raw table).
+    ///
+    /// The grid keeps its halo, which works because every topology needs the same one (a test
+    /// in `topology` checks this). A wider neighborhood would have to rebuild the grid here.
     pub fn set_compiled_rule(&mut self, rule: CompiledRule) {
         self.rule = rule;
     }
@@ -207,7 +208,7 @@ impl Simulation {
     /// extra cell, if odd, goes right/bottom); shrinking crops equally (the extra cell, if odd,
     /// comes off the left/top). Rule, boundary and generation are kept.
     pub fn resize(&mut self, width: usize, height: usize) -> Result<(), SimulationError> {
-        let mut grid = Grid::new(width, height, self.topology.halo())?;
+        let mut grid = Grid::new(width, height, self.topology().halo())?;
         let offset_x = (width as isize - self.width() as isize).div_euclid(2);
         let offset_y = (height as isize - self.height() as isize).div_euclid(2);
         for y in 0..self.height() {
@@ -294,8 +295,7 @@ pub(crate) mod tests {
         boundary: Boundary,
         live: &[(usize, usize)],
     ) -> Simulation {
-        let mut s =
-            Simulation::new(width, height, Topology::SquareMoore, boundary, "B3/S23").unwrap();
+        let mut s = Simulation::new(width, height, boundary, "B3/S23").unwrap();
         for &(x, y) in live {
             s.set(x, y, 1).unwrap();
         }
@@ -541,5 +541,43 @@ pub(crate) mod tests {
         assert_eq!(s.rule().name(), "B3/S23");
         s.set_rule("23/36").unwrap();
         assert_eq!(s.rule().name(), "B36/S23");
+    }
+
+    #[test]
+    fn parity_ignores_diagonals_and_the_cell_itself() {
+        // Three live cells in an L. New state = (up + down + left + right) mod 2.
+        let mut s = sim(5, 5, Boundary::Dead, &[(2, 1), (2, 2), (3, 2)]);
+        s.set_rule("B13/S13V").unwrap();
+        s.step(1);
+        let mut expected = Vec::new();
+        let start = [(2i32, 1i32), (2, 2), (3, 2)];
+        for y in 0..5i32 {
+            for x in 0..5i32 {
+                let sum = start
+                    .iter()
+                    .filter(|&&(cx, cy)| (cx - x).abs() + (cy - y).abs() == 1)
+                    .count();
+                if sum % 2 == 1 {
+                    expected.push((x as usize, y as usize));
+                }
+            }
+        }
+        let mut actual = live(&s);
+        actual.sort_unstable();
+        expected.sort_unstable();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn changing_the_rule_changes_the_topology_and_keeps_the_cells() {
+        let mut s = sim(5, 5, Boundary::Dead, &[(2, 2)]);
+        assert_eq!(s.topology(), Topology::SquareMoore);
+        s.set_rule("B13/S13V").unwrap();
+        assert_eq!(s.topology(), Topology::SquareVonNeumann);
+        assert_eq!(live(&s), [(2, 2)]);
+        assert!(s.set_rule("B5/SV").is_err());
+        assert_eq!(s.topology(), Topology::SquareVonNeumann);
+        s.set_rule("B3/S23").unwrap();
+        assert_eq!(s.topology(), Topology::SquareMoore);
     }
 }

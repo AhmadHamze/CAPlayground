@@ -86,6 +86,19 @@ describe("an engine", () => {
     engine.dispose();
   });
 
+  it("takes its topology from the rule, and restores it", () => {
+    const engine = module.createEngine(LIFE);
+    engine.setCell(2, 2, 1);
+    expect(engine.setRule("b13/s13v")).toEqual({ ok: true });
+    expect([engine.rule, engine.topology]).toEqual(["B13/S13V", "square-von-neumann"]);
+    engine.step();
+    expect(live(engine)).toEqual(["2,1", "1,2", "3,2", "2,3"]);
+    const restored = module.restoreEngine(engine.serialize());
+    expect(restored.serialize()).toEqual(engine.serialize());
+    restored.dispose();
+    engine.dispose();
+  });
+
   it("keeps the old rule when a new one is invalid, with a readable reason", () => {
     const engine = module.createEngine(LIFE);
     expect(engine.setRule("B3/S2x")).toEqual({
@@ -217,6 +230,9 @@ describe("serialization", () => {
     const state = module.createEngine(LIFE).serialize();
     expect(() => module.restoreEngine({ ...state, cells: new Uint8Array(3) })).toThrow(
       /expected 25 cells, got 3/,
+    );
+    expect(() => module.restoreEngine({ ...state, topology: "square-von-neumann" })).toThrow(
+      /doesn't match its rule/,
     );
     expect(() => module.restoreEngine({ ...state, generation: -1 })).toThrow(/generation/);
     expect(() => module.restoreEngine({ ...state, version: 2 as 1 })).toThrow(/version 2/);

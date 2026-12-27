@@ -6,6 +6,7 @@ export const RULE_PRESETS: readonly { name: string; rule: string }[] = [
   { name: "Day & Night", rule: "B3678/S34678" },
   { name: "Maze", rule: "B3/S12345" },
   { name: "Replicator", rule: "B1357/S1357" },
+  { name: "Parity", rule: "B13/S13V" },
 ];
 
 /** Square sizes offered in the size menu; any other size is "Custom". */

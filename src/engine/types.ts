@@ -1,7 +1,8 @@
 // The engine interface the rest of the app depends on. The WASM-backed implementation is in
 // wasm-engine.ts; a Web Worker proxy will implement the same interface later.
 
-export type TopologyId = "square-moore";
+/** Which cells are neighbors: all 8 touching cells, or only the 4 sharing an edge. */
+export type TopologyId = "square-moore" | "square-von-neumann";
 /** What lies beyond the edge: dead cells, the opposite edge (a torus), or a copy of the nearest
  * edge cell. */
 export type BoundaryKind = "dead" | "wrap" | "clamp";
@@ -25,7 +26,6 @@ export interface EngineConfig {
   height: number;
   rule: string;
   boundary: BoundaryKind;
-  topology?: TopologyId;
 }
 
 /** Everything needed to restore a simulation exactly. Plain data, safe to serialize. */
@@ -33,6 +33,7 @@ export interface SimulationState {
   version: 1;
   width: number;
   height: number;
+  /** Implied by the rule; restoring checks that the two agree. */
   topology: TopologyId;
   boundary: BoundaryKind;
   rule: string;
@@ -64,6 +65,7 @@ export interface Engine {
   /** The canonical form of the current rule, e.g. "B3/S23". */
   readonly rule: string;
   readonly boundary: BoundaryKind;
+  /** Decided by the rule: a final "V", as in "B13/S13V", means 4 neighbors. */
   readonly topology: TopologyId;
 
   /** Advances `n` generations (default 1). */
@@ -112,7 +114,7 @@ export interface EngineModule {
   restoreEngine(state: SimulationState): Engine;
   parseRle(text: string): ParsedRle;
   /** Validates a rule without applying it anywhere, e.g. while the user is still typing. */
-  checkRule(text: string, topology?: TopologyId): RuleCheck;
+  checkRule(text: string): RuleCheck;
 }
 
 /** An error reported by the engine, such as an invalid rule or a pattern that doesn't fit. */

@@ -192,7 +192,9 @@ function RuleField({ controller, settings }: ControlsProps) {
       />
       {check.ok ? (
         <p className={styles.hint}>
-          {check.rule === rule ? "Enter B/S notation, e.g. B3/S23." : "Press Enter to apply."}
+          {check.rule === rule
+            ? "Enter B/S notation, e.g. B3/S23. End with V to count only the 4 side neighbors."
+            : "Press Enter to apply."}
         </p>
       ) : (
         <p id={`${id}-error`} className={styles.error}>

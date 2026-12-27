@@ -10,14 +10,16 @@ import type { BoundaryKind } from "../types";
 export interface ReferenceRule {
   birth: ReadonlySet<number>;
   survival: ReadonlySet<number>;
+  /** Count only the 4 neighbors sharing an edge (a "V" rule) instead of all 8. */
+  edgesOnly: boolean;
 }
 
-/** Reads a canonical B/S rule such as "B36/S23" (as the engine reports it). */
+/** Reads a canonical B/S rule such as "B36/S23" or "B13/S13V" (as the engine reports it). */
 export function parseCanonicalRule(rule: string): ReferenceRule {
-  const match = /^B(\d*)\/S(\d*)$/.exec(rule);
+  const match = /^B(\d*)\/S(\d*)(V?)$/.exec(rule);
   if (!match) throw new Error(`reference stepper only reads canonical B/S rules, got "${rule}"`);
   const digits = (text: string | undefined) => new Set([...(text ?? "")].map(Number));
-  return { birth: digits(match[1]), survival: digits(match[2]) };
+  return { birth: digits(match[1]), survival: digits(match[2]), edgesOnly: match[3] === "V" };
 }
 
 /** Returns the next generation of a row-major `width × height` grid. */
@@ -35,6 +37,7 @@ export function referenceStep(
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           if (dx === 0 && dy === 0) continue;
+          if (rule.edgesOnly && dx !== 0 && dy !== 0) continue; // a diagonal
           let nx = x + dx;
           let ny = y + dy;
           if (boundary === "wrap") {

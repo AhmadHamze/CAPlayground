@@ -149,7 +149,7 @@ Suggested prompt to start a phase in Claude Code:
 
 **Goal:** go beyond B/S, up to letting the user define essentially any rule. Ordered from simplest to most general. Each step is a new parser in the registry, not a stepper rewrite.
 
-- [ ] **Neighborhood suffixes** on B/S rules: `V` for von Neumann (needs the von Neumann topology; check whether phase 7 should come first for this item).
+- [x] **Neighborhood suffix** `V` (von Neumann) on B/S rules, with the von Neumann topology and a Parity preset (`B13/S13V`). Done early, 2026-12-27.
 - [ ] **Generations rules** (multi-state, `B2/S/C3` style, e.g. Brian's Brain): renderer palettes for N states; multi-state RLE fully wired.
 - [ ] **Isotropic non-totalistic rules** (Hensel notation, e.g. `B2-a/S12`): the rule depends on the *shape* of the live neighbors, not just how many there are. Compile to a 512-entry table.
 - [ ] **MAP rules** (the Golly/LifeViewer format: a base64-encoded 512-bit table). This is fully general for 2-state Moore rules. Every rule above can also be exported as a MAP string.
@@ -170,7 +170,7 @@ Suggested prompt to start a phase in Claude Code:
 - [ ] **Hexagonal grid**: store it in the same rectangular array using **axial coordinates** (the approach Golly uses), so the hex neighborhood is just a fixed set of 6 offsets. The renderer skews or offsets rows to draw real hexagons. Support the `H` rule suffix (e.g. `B2/S34H`).
 - [ ] Hex-aware hit-testing (pointer → cell) and hex rendering for both zoomed-in (polygons) and zoomed-out (pixels) views.
 - [ ] Decide how each boundary condition works on a hex grid; record it in DECISIONS.md.
-- [ ] **von Neumann** square topology (if not already done in phase 6).
+- [x] **von Neumann** square topology (done with the `V` suffix of phase 6).
 - [ ] Optional: **triangular** cells (neighbors depend on whether the triangle points up or down — the first topology with per-cell neighbor lists).
 - [ ] Topology selector in the UI. Patterns and rules declare which topology they need; the app warns about mismatches.
 

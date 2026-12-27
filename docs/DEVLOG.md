@@ -102,3 +102,15 @@ Cells beyond the edge now can copy the nearest edge cell (`clamp`), as in "edge"
 Edges stop being walls that kill patterns and start acting like a mirror that keeps them alive.
 
 **Rust lesson: exhaustive `match`.** Adding `Boundary::Clamp` to the enum made the compiler point at every `match` over boundaries that didn't handle the new case yet (halo filling, the id strings, the WASM codes). The wrapper's TypeScript union type `BoundaryKind` did the same for the UI side. Neither could be forgotten silently.
+
+---
+
+## 2026-12-27 — The parity rule and 4-neighbor rules
+
+The parity rule (next state = up + down + left + right, modulo 2) turned out to be ordinary B/S notation: "alive if the sum is odd, whatever the cell was" is born on 1 or 3 and survives on 1 or 3, with 4 neighbors: `B13/S13V` in Golly's notation. Replicator, `B1357/S1357`, is the same rule with 8 neighbors.
+
+**Why it copies patterns:** the rule is addition modulo 2, so the future of a pattern is the sum (XOR) of the futures of its cells. Write one step as the polynomial `x + 1/x + y + 1/y`. Modulo 2, squaring a sum squares each term (the cross terms appear twice and cancel), so after 2^k steps it is `x^(2^k) + x^(-2^k) + y^(2^k) + y^(-2^k)`: exactly 4 copies of the start, 2^k cells away in each direction. `fixtures/parity-replication.rle` checks this with a glider shape after 4 generations. The same argument gives Replicator 8 copies.
+
+**Consequence on a torus:** when the side is a power of two (as in all the size presets), the copies meet and cancel. On an N×N torus with N = 2^k, the left and right copies after N/2 generations land on the same cells, and so do the up and down ones, so *every* starting grid is completely dead after N/2 generations: 64 for the default 128². It looks like a bug and isn't one.
+
+**The stepper's loop didn't change:** a topology is a list of offsets, so 4 neighbors is a shorter list.

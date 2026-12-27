@@ -7,7 +7,6 @@ use std::time::Instant;
 
 use ca_engine::boundary::Boundary;
 use ca_engine::simulation::Simulation;
-use ca_engine::topology::Topology;
 
 fn main() {
     println!("native Rust, B3/S23, wrap, 30% random soup");
@@ -16,8 +15,8 @@ fn main() {
         "grid", "gens", "gens/s", "ns/cell"
     );
     for size in [256usize, 512, 1024] {
-        let mut sim = Simulation::new(size, size, Topology::SquareMoore, Boundary::Wrap, "B3/S23")
-            .expect("valid configuration");
+        let mut sim =
+            Simulation::new(size, size, Boundary::Wrap, "B3/S23").expect("valid configuration");
         sim.randomize(0.3, 42).expect("valid density");
         sim.step(10); // warm up caches and let the soup settle a little
         // About 200 million cell updates per size, so each run takes a second or so.
